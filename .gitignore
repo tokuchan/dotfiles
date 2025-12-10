@@ -222,3 +222,4 @@ reptyr/.local
 lazydocker/.local/bin
 git/.config/git/gitk
 result
+nixos/pkgs/westinghouse-whtp203e/Westinghouse_Linux_driver.deb

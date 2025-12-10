@@ -66,7 +66,12 @@
   };
 
   # Enable CUPS to print documents.
-  services.printing.enable = true;
+  let
+    westinghouseDriver = pkgs.callPackage ../pkgs/Westinghouse-whtp203e {};
+  in {
+    services.printing.enable = true;
+    services.printing.drivers = [ westinghouseDriver ];
+  };
   services.avahi = {
     enable = true;
     nssmdns4 = true;
@@ -111,6 +116,20 @@
 
   # Install firefox.
   programs.firefox.enable = true;
+
+  # Install Postgres
+  services.postgresql = {
+    enable = true;
+    package = pkgs.postgresql_16;
+    # optional basic config:
+    ensureDatabases = [ "seans" ];
+    ensureUsers = [
+      {
+        name = "seans";
+        ensureDBOwnership = true;
+      }
+    ];
+  };
 
   # Allow dynamically-linked executables to find the FHS:
   programs.nix-ld.enable = true;
