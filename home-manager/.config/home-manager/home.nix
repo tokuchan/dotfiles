@@ -188,7 +188,6 @@ in
   # Note that these include embedded configurations, and also refer to the XDG
   # configurations given later.
 
-  programs.bash.enable = true;
   programs.bat.enable = true;
   programs.btop.enable = true;
   programs.emacs.enable = true;
@@ -208,6 +207,7 @@ in
   # ##########################################
   # [119] Managed Packages with Customizations
   # ##########################################
+  # [217] programs.bash
   # [158] programs.eza
   # [167] programs.fish
   # [176] programs.neovim
@@ -216,6 +216,19 @@ in
   # [336] programs.zoxide
   # [348] programs.onedrive
   # [217] programs.direnv
+
+  # ###################
+  # [217] programs.bash
+  # ###################
+  programs.bash = {
+    enable = true;
+    bashrcExtra = ''
+    function in { xclip -o -selection clipboard; }
+    function out { xclip -i -selection clipboard; }
+    function g { if (( $# > 0 )); then git "$@"; else lazygit; fi; }
+    '';
+  };
+  # [217] programs.bash
 
   # ##################
   # [158] programs.eza
