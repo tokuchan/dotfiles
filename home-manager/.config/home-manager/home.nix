@@ -178,8 +178,11 @@ in
     pkgs.texliveFull
     pkgs.postgresql
     pkgs.codex
+    pkgs.racket
     pkgs.libreoffice
+    pkgs.links2
     pkgs.zoom-us
+    pkgs.tree
   ];
   # [62] Unmanaged Packages
 
