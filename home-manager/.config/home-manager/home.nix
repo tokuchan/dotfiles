@@ -117,6 +117,7 @@ in
     allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
       "obsidian"
       "spotify"
+      "zoom-us"
     ];
   };
   # [50] Allow Proprietary Software #
@@ -178,6 +179,7 @@ in
     pkgs.postgresql
     pkgs.codex
     pkgs.libreoffice
+    pkgs.zoom-us
   ];
   # [62] Unmanaged Packages
 
