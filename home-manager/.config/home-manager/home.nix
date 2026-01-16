@@ -183,6 +183,7 @@ in
     pkgs.links2
     pkgs.zoom-us
     pkgs.tree
+    pkgs.xorg.xwininfo
   ];
   # [62] Unmanaged Packages
 
