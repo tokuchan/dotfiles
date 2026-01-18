@@ -4,7 +4,12 @@
 
 { config, pkgs, ... }:
 
-{
+let
+  westinghouseDriver = pkgs.callPackage ../../pkgs/westinghouse-whtp203e {
+    driverUrl = "https://cdn.shopify.com/s/files/1/0609/7204/0349/files/Westinghouse_Linux_driver.deb";
+    driverSha256 = "sha256-u6bCem/V+WQ4n5k6D05hRARkkWnWyIDI07VFJrXgmuY=";
+  };
+in {
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
@@ -66,12 +71,8 @@
   };
 
   # Enable CUPS to print documents.
-  let
-    westinghouseDriver = pkgs.callPackage ../pkgs/Westinghouse-whtp203e {};
-  in {
-    services.printing.enable = true;
-    services.printing.drivers = [ westinghouseDriver ];
-  };
+  services.printing.enable = true;
+  services.printing.drivers = [ westinghouseDriver ];
   services.avahi = {
     enable = true;
     nssmdns4 = true;
@@ -183,7 +184,7 @@
     jellyfin
     jellyfin-web
     jellyfin-ffmpeg
-    transmission_3-qt
+    transmission_4-qt
     protonvpn-gui
   #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
   #  wget

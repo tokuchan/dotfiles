@@ -1,13 +1,30 @@
 { lib
 , stdenvNoCC
 , dpkg
+, fetchurl
+, driverUrl? null
+, driverSha256? null
 }:
 
+let
+  theDriverUrl =
+    if driverUrl != null then driverUrl else
+    throw "Westinghouse driver URL is required (set driverUrl= \"...\" )";
+
+  theDriverSha256 = 
+    if driverSha256 != null then driverSha256 else
+    throw "Westinghouse driver SHA256 is required (set driverSha256= \"...\" )";
+
+  src = fetchurl {
+    url = theDriverUrl;
+    sha256 = theDriverSha256;
+  };
+in
 stdenvNoCC.mkDerivation {
   pname= "westinghouse-whtp203e-cups-driver";
   version= "2024-03-04";
 
-  src= ./Westinghouse_Linux_driver.deb;
+  inherit src;
 
   nativeBuildInputs= [ dpkg ];
 
@@ -26,6 +43,7 @@ stdenvNoCC.mkDerivation {
     # CUPS filter
     mkdir -p "$out/lib/cups/filter"
 
+    echo "hostPlatform.system=${stdenvNoCC.hostPlatform.system}"
     case "${stdenvNoCC.hostPlatform.system}" in
       x86_64-linux)
         filterSrc="opt/westinghouse/printer-driver-westinghouse/bin/rastertosnailtspl-x64"
