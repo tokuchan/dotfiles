@@ -2,7 +2,7 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, ... }:
+{ config, pkgs, home-manager, ... }:
 
 let
   westinghouseDriver = pkgs.callPackage ../../pkgs/westinghouse-whtp203e {
@@ -55,6 +55,20 @@ in {
     LC_TELEPHONE = "en_US.UTF-8";
     LC_TIME = "en_US.UTF-8";
   };
+
+  # Set up NVIDIA drivers for better video performance.
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.graphics.enable = true;
+  hardware.nvidia = {
+    modesetting.enable = true;
+    nvidiaSettings = true;
+    open = false;
+    powerManagement.enable = false;
+  };
+
+  boot.blacklistedKernelModules = [ "nouveau" ];
+  boot.kernelParams = [ "nvidia-drm.modeset=1" ];
+
 
   # Enable the X11 windowing system.
   # You can disable this if you're only using the Wayland session.
@@ -186,6 +200,7 @@ in {
     jellyfin-ffmpeg
     transmission_4-qt
     protonvpn-gui
+    pciutils
   #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
   #  wget
   ];
@@ -235,4 +250,9 @@ in {
   # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
   system.stateVersion = "25.05"; # Did you read the comment?
 
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    users.seans = import ./home.nix;
+  };
 }
