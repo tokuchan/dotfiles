@@ -507,9 +507,21 @@ bind d kill-pane
   # fetchGit produces a clean tree (no .git), so no need to rm -rf .git.
   xdg.enable = true;
   xdg.configFile."nvim" = {
-    source = lib.file.mergeTree astroNvimTemplate "${myDotfiles}/nvim";
+    source = pkgs.runCommand "astro-nvim-config" {
+      buildInputs = [ pkgs.coreutils pkgs.libarchive ];
+    } ''
+      mkdir -p $out
+      if [ -d ${astroNvimTemplate} ]; then
+        cp -r ${astroNvimTemplate}/. $out/
+      else
+        bsdtar --strip-components=1 -xf ${astroNvimTemplate} -C $out
+      fi
+      if [ -d ${myDotfiles}/nvim ]; then
+        cp -r ${myDotfiles}/nvim/. $out/
+      fi
+    '';
     recursive = true;
-    force = true;  # replace any prior directory/symlink
+    force     = true;  # replace any prior directory/symlink
   };
 
   # ####################

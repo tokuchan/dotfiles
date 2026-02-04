@@ -24,18 +24,19 @@
       url = "git@github.com:tokuchan/dotfiles.git";
       flake = false;
     };
-    # AstroNvim template repository
-    astroNvimTemplate = {
-      url = "https://github.com/AstroNvim/template.git";
-      flake = false;
-    };
   };
 
-  outputs= { self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, astroNvimTemplate, ... }:
+  outputs= { self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, ... }:
   let
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
     unstablePkgs = import unstable { inherit system; };
+    # Fetch the AstroNvim template repository for Neovim config
+    astroNvimSrc = pkgs.fetchgit {
+      url    = "https://github.com/AstroNvim/template.git";
+      rev    = "89ebfd35d6415634d82cc6f2991bf66c842872d0";
+      sha256 = "0zy8s2aw24p4gxc71q3l1ik0prgy61rb6y670xq96chkdr4ds4wz";
+    };
   in {
     packages.${system}.westinghouse-whtp203e-cups-driver =
       pkgs.callPackage ./pkgs/westinghouse-whtp203e {
@@ -54,11 +55,11 @@
     homeConfigurations = {
       Asgard = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
-        extraSpecialArgs = {
+      extraSpecialArgs = {
           unstable = unstablePkgs;
           spacemacs = spacemacs;
           dotfiles = dotfiles;
-          astroNvimTemplate = astroNvimTemplate;
+          astroNvimTemplate = astroNvimSrc;
         };
         modules = [ ./hosts/Asgard/home.nix ];
       };
