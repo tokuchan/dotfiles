@@ -456,7 +456,11 @@ bind d kill-pane
     enable = true;
     enableSshSupport = true;
     maxCacheTtl = 86400;
-    pinentry.package = pkgs.pinentry-curses;
+    pinentry.package = pkgs.pinentry-wrapper;
+    extraConfig = ''
+        allow-emacs-pinentry
+        allow-loopback-pinentry
+    '';
   };
   # [304] Services #
 

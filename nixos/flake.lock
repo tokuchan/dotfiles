@@ -40,7 +40,25 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "spacemacs": "spacemacs"
+      }
+    },
+    "spacemacs": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1768512276,
+        "narHash": "sha256-QG3Xqwr49n0p9B8t5fIOid3JfCb1tDg3XpfHfi1XZLM=",
+        "ref": "develop",
+        "rev": "e5b6fbb74618716dbaa24c1ac6b6cd2061058a24",
+        "revCount": 13595,
+        "type": "git",
+        "url": "https://github.com/syl20bnr/spacemacs.git"
+      },
+      "original": {
+        "ref": "develop",
+        "type": "git",
+        "url": "https://github.com/syl20bnr/spacemacs.git"
       }
     }
   },

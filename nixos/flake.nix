@@ -10,9 +10,14 @@
       url ="github:nix-community/home-manager/release-25.11";
       inputs.nixpkgs.follows ="nixpkgs";
     };
+
+    spacemacs = {
+      url= "git+https://github.com/syl20bnr/spacemacs.git?ref=develop";
+      flake = false;
+    };
   };
 
-  outputs= { self, nixpkgs, home-manager, ... }:
+  outputs= { self, nixpkgs, home-manager, spacemacs, ... }:
   let
     system= "x86_64-linux";
     pkgs= import nixpkgs { inherit system; };
@@ -25,7 +30,7 @@
 
     nixosConfigurations.Asgard= nixpkgs.lib.nixosSystem {
       inherit system;
-      specialArgs = { inherit home-manager; };
+      specialArgs = { inherit home-manager spacemacs; };
       modules= [
         ./hosts/Asgard/configuration.nix
         home-manager.nixosModules.home-manager

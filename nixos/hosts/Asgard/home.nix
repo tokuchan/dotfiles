@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, spacemacs, ... }:
 
 # Contents
 # (Search for the boxed numbers to find the unique TOC entry)
@@ -492,7 +492,7 @@ bind d kill-pane
     #   ~/.emacs.d      -> the Spacemacs framework (repo)
     #   ~/.spacemacs.d  -> your personal config (your repo)
     #
-    ".emacs.d".source = spacemacsFramework;
+    ".emacs.d".source = spacemacs;
     ".spacemacs.d".source = "${myDotfiles}/spacemacs";
     ".codex/config.toml".source = codexConfigFile;
     ".codex/AGENTS.md".text = ''
