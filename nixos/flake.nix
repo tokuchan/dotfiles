@@ -15,12 +15,27 @@
       url= "git+https://github.com/syl20bnr/spacemacs.git?ref=develop";
       flake = false;
     };
+    unstable = {
+      url = "github:NixOS/nixpkgs/nixos-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Personal dotfiles repository for home-manager
+    dotfiles = {
+      url = "git@github.com:tokuchan/dotfiles.git";
+      flake = false;
+    };
+    # AstroNvim template repository
+    astroNvimTemplate = {
+      url = "https://github.com/AstroNvim/template.git";
+      flake = false;
+    };
   };
 
-  outputs= { self, nixpkgs, home-manager, spacemacs, ... }:
+  outputs= { self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, astroNvimTemplate, ... }:
   let
-    system= "x86_64-linux";
-    pkgs= import nixpkgs { inherit system; };
+    system = "x86_64-linux";
+    pkgs = import nixpkgs { inherit system; };
+    unstablePkgs = import unstable { inherit system; };
   in {
     packages.${system}.westinghouse-whtp203e-cups-driver =
       pkgs.callPackage ./pkgs/westinghouse-whtp203e {
@@ -35,6 +50,18 @@
         ./hosts/Asgard/configuration.nix
         home-manager.nixosModules.home-manager
       ];
+    };
+    homeConfigurations = {
+      Asgard = home-manager.lib.homeManagerConfiguration {
+        inherit pkgs;
+        extraSpecialArgs = {
+          unstable = unstablePkgs;
+          spacemacs = spacemacs;
+          dotfiles = dotfiles;
+          astroNvimTemplate = astroNvimTemplate;
+        };
+        modules = [ ./hosts/Asgard/home.nix ];
+      };
     };
   };
 }

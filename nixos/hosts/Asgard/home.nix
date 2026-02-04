@@ -1,4 +1,4 @@
-{ config, pkgs, lib, spacemacs, ... }:
+{ config, pkgs, lib, spacemacs, unstable, dotfiles, astroNvimTemplate, ... }:
 
 # Contents
 # (Search for the boxed numbers to find the unique TOC entry)
@@ -20,7 +20,7 @@
 # [34] Basic Settings
 # ###################
 # [7] Personal Repo Setup
-# [47] Add unstable packages
+  # [47] Add unstable packages (provided via flake input)
 # [55] Define variables for postgres  
 # [66] Define codex setup
 
@@ -30,23 +30,10 @@ let
   # #######################
 
   # --- Your personal repos (edit these) ---
-  myDotfiles = builtins.fetchGit {
-    # e.g. "git@github.com:you/spacemacs.d.git" or "https://github.com/you/spacemacs.d.git"
-    url = "git@github.com:tokuchan/dotfiles.git";
-    # Optionally pin a branch:
-    # ref = "main";
-  };
+  # dotfiles are provided via flake input
+  myDotfiles = dotfiles;
 
-  spacemacsFramework = builtins.fetchGit {
-    url = "https://github.com/syl20bnr/spacemacs.git";
-    # You can choose "master" or "develop"
-    ref = "develop";
-  };
-
-  astroNvimTemplate = builtins.fetchGit {
-    url = "https://github.com/AstroNvim/template.git";
-    ref = "main";
-  };
+  # spacemacsFramework and astroNvimTemplate are provided via flake inputs
 
   # Helper to timestamp backups
   timestamp = "$(date +%Y%m%d-%H%M%S)";
@@ -56,7 +43,7 @@ let
 # [47] Add unstable packages (so I can live at head for certain things).
 # ######################################################################
 
-  unstable = import <nixpkgs-unstable> {};
+  # unstable is provided by flake via extraSpecialArgs
 # [47] Add unstable packages
 
 # ##################################  
@@ -161,13 +148,13 @@ in
     pkgs.spotify
     pkgs.stow
     pkgs.xclip
-    (builtins.getFlake "github:bgreenwell/doxx").packages.${pkgs.system}.default
+    # (builtins.getFlake "github:bgreenwell/doxx").packages.${pkgs.system}.default # commented out; unsupported flake reference
     pkgs.maestral
     pkgs.maestral-gui
     pkgs.groff
     pkgs.inkscape
     pkgs.vlc
-    pkgs.transmission_3-qt
+    pkgs.transmission_4-qt
     pkgs.tex-gyre.pagella # Palatino clone
     pkgs.eb-garamond
     #pkgs.cormorant # Decorative garamond
@@ -522,63 +509,17 @@ bind d kill-pane
     recursive = true;
     force = true;  # replace any prior directory/symlink
   };
-  # ###################
-  # [416] qfreplace.lua
-  # ###################
-  xdg.configFile."nvim/lua/plugins/qfreplace.lua".text = ''
-  return {
-    { 
-      "thinca/vim-qfreplace", 
-      cmd = "Qfreplace",
-      keys = { { "<leader>xr", "<cmd>Qfreplace<cr>", desc = "Edit Quickfix" } },
-      opts = {},
-    },
-  }
-  '';
-  # [416] qfreplace.lua
-
-  # ###################
-  # [431] telescope.lua
-  # ###################
-  xdg.configFile."nvim/lua/plugins/telescope.lua".text = ''
-  return {
-    {
-      "nvim-telescope/telescope.nvim",
-      dependencies = { "nvim-lua/plenary.nvim" },
-      cmd = "Telescope",
-      keys = {
-        { "<leader>fG", function() require( "telescope.builtin" ).live_grep() end, desc = "Live Grep" },
-      },
-      opts = function( _, opts )
-        local v = require( "telescope.config" ).values
-        opts = opts or {}
-        opts.defaults = opts.defaults or {}
-        opts.defaults.vimgrep_arguments = v.vimgrep_arguments
-        return opts
-      end,
-    },
-  }
-  '';
-  # [431] telescope.lua
-
-  # #######################
-  # [456] vim-surround.nvim
-  # #######################
-  xdg.configFile."nvim/lua/plugins/vim-surround.nvim".text = ''
-    return {
-      {
-        "kylechui/nvim-surround",
-        cmd = "Vsurround",
-        opts = {},
-      }
-    }
-  '';
-  # [456] vim-surround.nvim
 
   # ####################
   # [471] fish/functions
   # ####################
-  xdg.configFile."fish/functions".source = config.lib.file.mkOutOfStoreSymlink "${myDotfiles}/fish/.config/fish/functions";
+  # [471] fish configuration directory
+  # fish configuration directory mapping disabled (managed outside Home Manager)
+  # xdg.configFile."fish" = {
+  #   source = "${myDotfiles}/fish/.config/fish";
+  #   recursive = true;
+  #   force = true;
+  # };
   #xdg.configFile."fish/config.fish".source = config.lib.file.mkOutOfStoreSymlink "${myDotfiles}/fish/.config/fish/config.fish";
   # [471] fish/functions
 

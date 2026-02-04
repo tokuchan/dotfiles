@@ -1,5 +1,29 @@
 {
   "nodes": {
+    "astroNvimTemplate": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-gDXS9lEAP0+/4ryKrpe0JXsm+WoZCt0/YZ5T6J62/dE=",
+        "type": "file",
+        "url": "https://github.com/AstroNvim/template.git"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/AstroNvim/template.git"
+      }
+    },
+    "dotfiles": {
+      "flake": false,
+      "locked": {
+        "path": "git@github.com:tokuchan/dotfiles.git",
+        "type": "path"
+      },
+      "original": {
+        "path": "git@github.com:tokuchan/dotfiles.git",
+        "type": "path"
+      },
+      "parent": []
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -39,9 +63,12 @@
     },
     "root": {
       "inputs": {
+        "astroNvimTemplate": "astroNvimTemplate",
+        "dotfiles": "dotfiles",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
-        "spacemacs": "spacemacs"
+        "spacemacs": "spacemacs",
+        "unstable": "unstable"
       }
     },
     "spacemacs": {
@@ -59,6 +86,22 @@
         "ref": "develop",
         "type": "git",
         "url": "https://github.com/syl20bnr/spacemacs.git"
+      }
+    },
+    "unstable": {
+      "locked": {
+        "lastModified": 1770115704,
+        "narHash": "sha256-KHFT9UWOF2yRPlAnSXQJh6uVcgNcWlFqqiAZ7OVlHNc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e6eae2ee2110f3d31110d5c222cd395303343b08",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
       }
     }
   },
