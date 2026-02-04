@@ -105,6 +105,7 @@ in
       "obsidian"
       "spotify"
       "zoom-us"
+      "vscode"
     ];
   };
   # [50] Allow Proprietary Software #
@@ -171,6 +172,7 @@ in
     pkgs.zoom-us
     pkgs.tree
     pkgs.xorg.xwininfo
+    pkgs.vscode
   ];
   # [62] Unmanaged Packages
 
