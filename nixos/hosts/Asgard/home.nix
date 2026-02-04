@@ -507,7 +507,7 @@ bind d kill-pane
   # fetchGit produces a clean tree (no .git), so no need to rm -rf .git.
   xdg.enable = true;
   xdg.configFile."nvim" = {
-    source = astroNvimTemplate;
+    source = lib.file.mergeTree astroNvimTemplate "${myDotfiles}/nvim";
     recursive = true;
     force = true;  # replace any prior directory/symlink
   };
