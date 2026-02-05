@@ -17,7 +17,6 @@
     };
     unstable = {
       url = "github:NixOS/nixpkgs/nixos-unstable";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     # Personal dotfiles repository for home-manager
     dotfiles = {
@@ -26,7 +25,7 @@
     };
   };
 
-  outputs= { self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, ... }:
+  outputs= inputs@{ self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, ... }:
   let
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
@@ -46,24 +45,33 @@
 
     nixosConfigurations.Asgard= nixpkgs.lib.nixosSystem {
       inherit system;
-      specialArgs = { inherit home-manager spacemacs; };
+      specialArgs = { inherit inputs; };
       modules= [
         ./hosts/Asgard/configuration.nix
         home-manager.nixosModules.home-manager
+        {
+          home-manager.extraSpecialArgs = {
+            spacemacs = inputs.spacemacs;
+            unstable = unstablePkgs;
+            dotfiles = inputs.dotfiles;
+            astroNvimTemplate = astroNvimSrc;
+          };
+        }
       ];
     };
-    homeConfigurations = {
-      Asgard = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-      extraSpecialArgs = {
-          unstable = unstablePkgs;
-          spacemacs = spacemacs;
-          dotfiles = dotfiles;
-          astroNvimTemplate = astroNvimSrc;
-        };
-        modules = [ ./hosts/Asgard/home.nix ];
-      };
-    };
+
+    #homeConfigurations = {
+    #  Asgard = home-manager.lib.homeManagerConfiguration {
+    #    inherit pkgs;
+    #  extraSpecialArgs = {
+    #      unstable = unstablePkgs;
+    #      spacemacs = inputs.spacemacs;
+    #      dotfiles = inputs.dotfiles;
+    #      astroNvimTemplate = astroNvimSrc;
+    #    };
+    #    modules = [ ./hosts/Asgard/home.nix ];
+    #  };
+    #};
   };
 }
 
