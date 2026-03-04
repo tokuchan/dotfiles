@@ -218,3 +218,5 @@ toolchest/.local
 reptyr/.local
 lazydocker/.local/bin
 git/.config/git/gitk
+*.swp
+*.uuid
