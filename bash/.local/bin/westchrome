@@ -1,0 +1,144 @@
+#!/usr/bin/env nix-shell
+#! nix-shell -i bash -p xorg.xorgserver xorg.xdpyinfo weston chromium coreutils wl-clipboard gnugrep gawk
+
+set -euo pipefail
+
+usage() {
+  local cmd
+  cmd=$(basename "$0")
+  cat <<EOF >&2
+Usage:
+  $cmd WIDTH HEIGHT [CHROMIUM_ARGS...]
+Example:
+  $cmd 1280 720 https://example.com
+EOF
+}
+
+if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+if [[ $# -lt 2 ]]; then
+  usage
+  exit 2
+fi
+
+theWidth="$1"
+theHeight="$2"
+shift 2
+
+if ! [[ "$theWidth" =~ ^[0-9]+$ && "$theHeight" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: WIDTH and HEIGHT must be integers." >&2
+  exit 2
+fi
+
+# Find a free Xephyr display number
+pickFreeDisplay() {
+  local theN
+  for theN in $( seq 50 200 ); do
+    if [[ ! -S "/tmp/.X11-unix/X${theN}" ]]; then
+      echo ":${theN}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+theXephyrDisplay="$( pickFreeDisplay )"
+theWaylandSocket="wayland-1"
+
+theRuntimeDir="$( mktemp -d )"
+chmod 700 "$theRuntimeDir"
+
+theXephyrPid=""
+theWestonPid=""
+
+cleanup() {
+  set +e
+  if [[ -n "${theWestonPid}" ]]; then kill "${theWestonPid}" 2>/dev/null; fi
+  if [[ -n "${theXephyrPid}" ]]; then kill "${theXephyrPid}" 2>/dev/null; fi
+  wait 2>/dev/null
+  rm -rf "$theRuntimeDir"
+}
+trap cleanup EXIT INT TERM
+
+echo "Starting Xephyr on DISPLAY=${theXephyrDisplay} at ${theWidth}x${theHeight} ..."
+Xephyr "${theXephyrDisplay}" \
+  -screen "${theWidth}x${theHeight}" \
+  -resizeable \
+  -ac \
+  -noreset \
+  -br \
+  >/dev/null 2>&1 &
+theXephyrPid="$!"
+
+# Wait for Xephyr to become ready
+echo -n "Waiting for Xephyr to be ready"
+for _ in $(seq 1 200); do
+  if xdpyinfo -display "${theXephyrDisplay}" >/dev/null 2>&1; then
+    echo " OK"
+    break
+  fi
+  echo -n "."
+  sleep 0.05
+done
+
+if ! xdpyinfo -display "${theXephyrDisplay}" >/dev/null 2>&1; then
+  echo "" >&2
+  echo "ERROR: Xephyr did not become ready." >&2
+  exit 1
+fi
+
+echo "Starting Weston inside Xephyr (X11 backend) ..."
+export DISPLAY="${theXephyrDisplay}"
+export XDG_RUNTIME_DIR="${theRuntimeDir}"
+unset WAYLAND_DISPLAY
+# Capture Weston logs to help diagnose startup failures
+theWestonLog="$XDG_RUNTIME_DIR/weston.log"
+echo "Logging Weston output to $theWestonLog"
+
+# --backend=x11 runs Weston nested on an X server (here: Xephyr).
+# --shell=kiosk makes top-level windows fullscreen (kiosk-style).
+# --xwayland provides an X11 bridge if you ever want to run X11 clients inside Weston. :contentReference[oaicite:4]{index=4}
+  weston \
+  --backend=x11-backend.so \
+  --renderer=pixman \
+  --shell=kiosk-shell.so \
+  --output="${theWidth}x${theHeight}" \
+  --socket="${theWaylandSocket}" \
+  --xwayland \
+  > "$theWestonLog" 2>&1 &
+theWestonPid="$!"
+
+# Wait for the Wayland socket to appear
+echo -n "Waiting for Weston Wayland socket"
+for _ in $( seq 1 200 ); do
+  if [[ -S "${XDG_RUNTIME_DIR}/${theWaylandSocket}" ]]; then
+    echo " OK"
+    break
+  fi
+  echo -n "."
+  sleep 0.05
+done
+
+if [[ ! -S "${XDG_RUNTIME_DIR}/${theWaylandSocket}" ]]; then
+  echo "" >&2
+  echo "ERROR: Weston did not create ${XDG_RUNTIME_DIR}/${theWaylandSocket}." >&2
+  echo "----- Weston log ($theWestonLog) -----" >&2
+  cat "$theWestonLog" >&2 || true
+  exit 1
+fi
+
+echo "Launching Chromium as a Wayland client to Weston ..."
+export WAYLAND_DISPLAY="${theWaylandSocket}"
+unset DISPLAY  # encourage Chromium to use Wayland, not X11
+
+chromium \
+  --ozone-platform=wayland \
+  --enable-features=UseOzonePlatform \
+  --incognito \
+  --noerrdialogs \
+  --kiosk \
+  "$@"
+
