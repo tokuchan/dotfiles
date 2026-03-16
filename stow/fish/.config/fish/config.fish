@@ -3,8 +3,8 @@ set -gx PATH ~/.local/bin $PATH
 set -gx PATH ~/.nix-profile/bin/ $PATH
 set -gx MANPATH $MANPATH ~/.local/man:
 
-# Tell subprograms to use bash
-set -x SHELL bash
+# Tell subprograms to use bash (must be an absolute path for SSH/Git)
+set -gx SHELL (command -v bash)
 
 # Set up pyenv
 #set -gx PYENV_ROOT "$HOME/.pyenv"
