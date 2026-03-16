@@ -1,4 +1,12 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = [
+#   "rich",
+#   "sh",
+#   "click",
+# ]
+# ///
 import click
 from rich.console import Console
 from rich.table import Table

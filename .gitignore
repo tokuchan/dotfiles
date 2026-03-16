@@ -221,6 +221,8 @@ toolchest/.local
 reptyr/.local
 lazydocker/.local/bin
 git/.config/git/gitk
+*.swp
+*.uuid
 result
 nixos/pkgs/westinghouse-whtp203e/Westinghouse_Linux_driver.deb
 nixos/flake.lock.bak
