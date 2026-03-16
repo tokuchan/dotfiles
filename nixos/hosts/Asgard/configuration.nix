@@ -2,7 +2,18 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, home-manager, ... }:
+# Contents
+# (Search for the boxed numbers to find the unique TOC entry)
+#
+# [15] Bootloader
+# [23] NTFS Configuration
+# [44] Networking
+# [58] Internationalization
+# [82] Video Drivers
+# [100] Desktop Setup
+# [147] System & General User Settings
+
+{ config, pkgs, lib, home-manager, ... }:
 
 let
   westinghouseDriver = pkgs.callPackage ../../pkgs/westinghouse-whtp203e {
@@ -15,11 +26,17 @@ in {
       ./hardware-configuration.nix
     ];
 
-  # Bootloader.
+  # #################
+  # [15] Bootloader #
+  # #################
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   #boot.supportedFilesystems = [ "ntfs" ];
+  # [15] Bootloader #
 
+  # #########################
+  # [23] NTFS Configuration #
+  # #########################
   # Add NTFS filesystem
   #fileSystems."/mnt/c" =
   #{
@@ -27,7 +44,11 @@ in {
   #  fsType = "ntfs-3g";
   #  options = [ "rw" "uid=1000" ];
   #};
+  # [23] NTFS Configuration #
 
+  # #################
+  # [44] Networking #
+  # #################
   networking.hostName = "Asgard"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
@@ -37,7 +58,11 @@ in {
 
   # Enable networking
   networking.networkmanager.enable = true;
+  # [44] Networking #
 
+  # ###########################
+  # [58] Internationalization #
+  # ###########################
   # Set your time zone.
   time.timeZone = "America/New_York";
 
@@ -55,7 +80,11 @@ in {
     LC_TELEPHONE = "en_US.UTF-8";
     LC_TIME = "en_US.UTF-8";
   };
+  # [58] Internationalization #
 
+  # ####################
+  # [82] Video Drivers #
+  # ####################
   # Set up NVIDIA drivers for better video performance.
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.graphics.enable = true;
@@ -68,8 +97,11 @@ in {
 
   boot.blacklistedKernelModules = [ "nouveau" ];
   boot.kernelParams = [ "nvidia-drm.modeset=1" ];
+  # [82] Video Drivers #
 
-
+  # #####################
+  # [100] Desktop Setup #
+  # #####################
   # Enable the X11 windowing system.
   # You can disable this if you're only using the Wayland session.
   services.xserver.enable = true;
@@ -111,6 +143,15 @@ in {
 
   # Enable touchpad support (enabled default in most desktopManager).
   # services.xserver.libinput.enable = true;
+  # [100] Desktop Setup #
+
+  # ######################################
+  # [147] System & General User Settings #
+  # ######################################
+  # Contents
+  #
+  # [50] Allow Proprietary Software
+  # ######################################
 
   # Enable the nix command and flake support
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -118,11 +159,15 @@ in {
   # Stop prompting for sudo password.
   security.sudo.wheelNeedsPassword = false;
 
+  # Install the fish shell before setting it as default.
+  programs.fish.enable = true;
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.seans = {
     isNormalUser = true;
     description = "Sean R. Spillane";
     extraGroups = [ "networkmanager" "wheel" ];
+    shell = pkgs.fish;
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
@@ -152,8 +197,21 @@ in {
     # Add any missing dynamic libraries for unpackaged programs here, not in environment.systemPackages.
   ];
 
-  # Allow unfree packages
-  nixpkgs.config.allowUnfree = true;
+  # #################################
+  # [50] Allow Proprietary Software #
+  # #################################
+
+  nixpkgs.config = {
+    allowUnfree = true;
+    allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
+      "obsidian"
+      "spotify"
+      "zoom-us"
+      "vscode"
+    ];
+  };
+  # [50] Allow Proprietary Software #
+  # [147] System & General User Settings #
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget

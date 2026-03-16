@@ -1,6 +1,14 @@
+# Contents
+# (Search for the boxed numbers to find the unique TOC entry)
+#
+# [34] Inputs
+# [37] Outputs & Parameters #
 {
   description= "NixOS configuration";
 
+# #############
+# [34] Inputs #
+# #############
   inputs= {
     nixpkgs.url= "github:NixOS/nixpkgs/nixos-25.11";
     # If you want to track your current release instead, use e.g.:
@@ -20,14 +28,21 @@
     };
     # Personal dotfiles repository for home-manager
     dotfiles = {
-      url = "git@github.com:tokuchan/dotfiles.git";
+      url = "git+ssh://git@github.com/tokuchan/dotfiles.git";
       flake = false;
     };
   };
+# [34] Inputs #
 
+# ###########################
+# [37] Outputs & Parameters #
+# ###########################
   outputs= inputs@{ self, nixpkgs, home-manager, spacemacs, unstable, dotfiles, ... }:
   let
     system = "x86_64-linux";
+    overlays = [
+      (import ./overlays/default.nix)
+    ];
     pkgs = import nixpkgs { inherit system; };
     unstablePkgs = import unstable { inherit system; };
     # Fetch the AstroNvim template repository for Neovim config
@@ -36,6 +51,7 @@
       rev    = "89ebfd35d6415634d82cc6f2991bf66c842872d0";
       sha256 = "0zy8s2aw24p4gxc71q3l1ik0prgy61rb6y670xq96chkdr4ds4wz";
     };
+# [37] Outputs & Parameters #
   in {
     packages.${system}.westinghouse-whtp203e-cups-driver =
       pkgs.callPackage ./pkgs/westinghouse-whtp203e {
@@ -43,10 +59,15 @@
         driverSha256 = "sha256-u6bCem/V+WQ4n5k6D05hRARkkWnWyIDI07VFJrXgmuY=";
       };
 
+
     nixosConfigurations.Asgard= nixpkgs.lib.nixosSystem {
       inherit system;
       specialArgs = { inherit inputs; };
       modules= [
+        ({ ... }: {
+          nixpkgs.overlays = overlays;
+        })
+
         ./hosts/Asgard/configuration.nix
         home-manager.nixosModules.home-manager
         {
