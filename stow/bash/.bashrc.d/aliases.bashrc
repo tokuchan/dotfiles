@@ -33,3 +33,8 @@ fi
 # Fix ll in some places
 alias l='command l'
 alias ll='command ll'
+
+# Set up some really useful functions
+  function in { xclip -o -selection clipboard; }
+  function out { xclip -i -selection clipboard; }
+#  function g { if (( $# > 0 )); then git "$@"; else lazygit; fi; }

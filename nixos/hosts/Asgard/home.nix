@@ -151,6 +151,7 @@ in
     pkgs.openport
     pkgs.fish
     pkgs.pay-respects
+    pkgs.bash
   ];
   # [62] Unmanaged Packages
 
@@ -213,14 +214,14 @@ in
   # ###################
   # [217] programs.bash
   # ###################
-  programs.bash = {
-    enable = true;
-    bashrcExtra = ''
-    function in { xclip -o -selection clipboard; }
-    function out { xclip -i -selection clipboard; }
-    function g { if (( $# > 0 )); then git "$@"; else lazygit; fi; }
-    '';
-  };
+  #programs.bash = {
+  #  enable = true;
+  #  bashrcExtra = ''
+  #  function in { xclip -o -selection clipboard; }
+  #  function out { xclip -i -selection clipboard; }
+  #  function g { if (( $# > 0 )); then git "$@"; else lazygit; fi; }
+  #  '';
+  #};
   # [217] programs.bash
 
   # ##################
