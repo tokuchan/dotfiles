@@ -13,6 +13,7 @@
 #. ###########################
 ROOT:= $(shell git rev-parse --show-toplevel)
 NIXROOT = $(ROOT)/nixos
+STOW:= $(ROOT)/stow
 #. [006] Top level environment
 
 #. ################
@@ -50,6 +51,16 @@ asgard-nix-%: ## Run nixos/Makefile target % for host Asgard
 .PHONY: nix-%
 nix-%: ## Show generic NixOS subproject help
 	$(MAKE) -C $(NIXROOT) $*
+
+.PHONY: link-%
+link-%: ## Install given configuration to HOME.
+	stow -d $(STOW) -t$(HOME) $*
+
+.PHONY: link
+link: ## Install all configurations to HOME.
+	for p in $(STOW)/*; do \
+		$(MAKE) "link-$$(basename -- $${p})"; \
+		done
 
 .PHONY: dotfiles-status
 dotfiles-status: ## Show git status for the dotfiles repository
