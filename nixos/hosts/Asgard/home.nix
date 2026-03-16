@@ -150,6 +150,7 @@ in
     pkgs.vscode
     pkgs.openport
     pkgs.fish
+    pkgs.pay-respects
   ];
   # [62] Unmanaged Packages
 
