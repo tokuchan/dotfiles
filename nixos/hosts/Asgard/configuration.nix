@@ -225,6 +225,7 @@ in {
     fish
     git
     podman
+    podman-compose
     brave
     lazygit
     zoom
