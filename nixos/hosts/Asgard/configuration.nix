@@ -299,6 +299,73 @@ in {
   services.ollama = {
     enable = true;
     acceleration = "cuda";
+    loadModels = [
+      "qwen2.5-coder:14b"
+      "devstral"
+    ];
+  };
+
+  # Open WebUI — browser chat interface for local models (http://<tailscale-ip>:8080)
+  # Binds to all interfaces; firewall restricts to tailscale0 only (see below).
+  services.open-webui = {
+    enable = true;
+    host = "0.0.0.0";
+    port = 8080;
+    environment = {
+      OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+      WEBUI_AUTH = "false"; # Tailscale provides network-level auth
+    };
+  };
+
+  # LiteLLM proxy — Anthropic-API-compatible gateway (http://<tailscale-ip>:4000)
+  # Routes local model names to ollama and claude-* names to Anthropic.
+  # Claude Code usage: set ANTHROPIC_BASE_URL=http://100.92.224.101:4000
+  # Secrets: create /etc/litellm/secrets.env containing ANTHROPIC_API_KEY=sk-ant-...
+  services.litellm = {
+    enable = true;
+    host = "0.0.0.0";
+    port = 4000;
+    # environmentFile must exist before activation; create it if missing:
+    #   sudo install -Dm600 /dev/null /etc/litellm/secrets.env
+    #   echo 'ANTHROPIC_API_KEY=sk-ant-...' | sudo tee /etc/litellm/secrets.env
+    environmentFile = "/etc/litellm/secrets.env";
+    settings = {
+      model_list = [
+        # Local models via ollama
+        {
+          model_name = "qwen-coder-14b";
+          litellm_params = {
+            model = "ollama/qwen2.5-coder:14b";
+            api_base = "http://127.0.0.1:11434";
+          };
+        }
+        {
+          model_name = "devstral";
+          litellm_params = {
+            model = "ollama/devstral";
+            api_base = "http://127.0.0.1:11434";
+          };
+        }
+        # Anthropic models (uses ANTHROPIC_API_KEY from environmentFile)
+        {
+          model_name = "claude-sonnet-4-6";
+          litellm_params = {
+            model = "anthropic/claude-sonnet-4-6";
+            api_key = "os.environ/ANTHROPIC_API_KEY";
+          };
+        }
+        {
+          model_name = "claude-opus-4-7";
+          litellm_params = {
+            model = "anthropic/claude-opus-4-7";
+            api_key = "os.environ/ANTHROPIC_API_KEY";
+          };
+        }
+      ];
+      litellm_settings = {
+        drop_params = true; # ignore unsupported params rather than erroring
+      };
+    };
   };
 
   virtualisation = {
@@ -309,11 +376,10 @@ in {
     };
   };
 
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
+  # Firewall — default policy is deny; only explicitly opened ports are allowed.
+  # LLM services (open-webui :8080, litellm :4000) are accessible only over Tailscale.
+  # Ollama (:11434) stays on 127.0.0.1 and is never exposed externally.
+  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 4000 8080 ];
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
