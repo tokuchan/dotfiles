@@ -295,6 +295,12 @@ in {
   # Enable Jellyfin
   services.jellyfin.enable = true;
 
+  # Ollama — local LLM server with CUDA acceleration
+  services.ollama = {
+    enable = true;
+    acceleration = "cuda";
+  };
+
   virtualisation = {
     containers.enable = true;
     podman = { 
