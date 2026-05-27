@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(grep *)
   - Bash(find *)
   - Bash(make *)
+  - Bash(git *)
   - Read
   - Edit
 ---
@@ -34,7 +35,19 @@ If no matching host directory exists, tell the user and stop.
 
 ---
 
-## Step 2 — Search nixpkgs for the package
+## Step 2 — Check for pre-existing uncommitted changes
+
+Before touching any file, run:
+
+```sh
+git diff --stat nixos/hosts/<HOSTNAME>/home.nix nixos/hosts/<HOSTNAME>/configuration.nix
+```
+
+If either file has uncommitted changes, show the user a summary and ask whether to commit those changes first or proceed and bundle them into the same commit. Do not silently include unrelated changes.
+
+---
+
+## Step 3 — Search nixpkgs for the package
 
 Run:
 
@@ -52,47 +65,68 @@ grep -n "^  programs\." nixos/hosts/<HOSTNAME>/home.nix
 
 If a `programs.<pkgname>` block is already there (just disabled), offer to enable it instead of adding a raw package entry.
 
----
+**Also check for a duplicate entry** — if the attribute name is already present in the target file, tell the user and stop:
 
-## Step 3 — Ask: system package or user package?
-
-If the user hasn't specified, ask:
-
-- **System** (`environment.systemPackages` in `configuration.nix`) — available to all users and to root; needed for services, kernel modules, system-wide CLI tools.
-- **User/home-manager** (`home.packages` in `home.nix`) — per-user, managed by home-manager; preferred for user-facing tools, editors, CLI utilities.
-- **Managed program** (`programs.<name>.enable = true` in `home.nix`) — use when home-manager has a module for the package, since it wires up config automatically.
-
-Default recommendation: **user/home-manager** for most CLI tools, **managed program** if a home-manager module exists.
+```sh
+grep -n "<attrname>" nixos/hosts/<HOSTNAME>/home.nix nixos/hosts/<HOSTNAME>/configuration.nix
+```
 
 ---
 
-## Step 4 — Edit the right file
+## Step 4 — Choose system vs. user
+
+Default to **user/home-manager** (`home.packages` in `home.nix`) for any user-facing CLI tool, editor, or utility. Only ask the user to choose if the package is clearly system-level infrastructure (a service, kernel module, hardware driver, or tool that must be available to root or before login).
+
+If a home-manager `programs.<name>` module exists, prefer **managed program** over a raw `home.packages` entry.
+
+---
+
+## Step 5 — Edit the right file
+
+### User package (unmanaged) — default
+In `nixos/hosts/<HOSTNAME>/home.nix`, find the `home.packages = [` block (section `[62] Unmanaged Packages`) and add the entry. Use `pkgs.<attrname>` or `unstable.<attrname>` if the package was found via the unstable channel.
 
 ### System package
-In `nixos/hosts/<HOSTNAME>/configuration.nix`, find the `environment.systemPackages = with pkgs; [` block and add the package attribute name in alphabetical order within the list.
-
-### User package (unmanaged)
-In `nixos/hosts/<HOSTNAME>/home.nix`, find the `home.packages = [` block (section `[62] Unmanaged Packages`) and add the entry. Use `pkgs.<attrname>` or `unstable.<attrname>` if the package was found via the unstable channel. Keep entries loosely grouped by type.
+In `nixos/hosts/<HOSTNAME>/configuration.nix`, find the `environment.systemPackages = with pkgs; [` block and add the package attribute name.
 
 ### Managed program
 In `home.nix`, add a `programs.<name>.enable = true;` stanza in the `[93] Managed Packages` section (or `[119] Managed Packages with Customizations` if you need to set options). Follow the existing pattern — one-liners go in the simple block, multi-option configs get their own `# [NNN] programs.<name>` section with matching TOC entry.
 
+Show the user the exact diff before proceeding.
+
 ---
 
-## Step 5 — Confirm and optionally dry-build
+## Step 6 — Optionally dry-build and activate
 
-Show the user the exact diff you are about to make. After editing:
+Ask if they want to validate:
+```sh
+make asgard-nix-dry-build
+```
 
-1. Ask if they want to validate with a dry build:
-   ```sh
-   make asgard-nix-dry-build
-   ```
-2. Ask if they want to activate now:
-   ```sh
-   make asgard-nix-rebuild-switch
-   ```
+Ask if they want to activate:
+```sh
+make asgard-nix-rebuild-switch
+```
 
 Do not run either command without explicit user confirmation.
+
+---
+
+## Step 7 — Commit (and optionally push)
+
+After the user is satisfied, offer to commit:
+
+```sh
+git add <edited-file>
+git commit -m "Add <pkgname> to <home|system> packages"
+```
+
+Then ask if they want to push:
+```sh
+git push
+```
+
+Do not run either without explicit user confirmation.
 
 ---
 
