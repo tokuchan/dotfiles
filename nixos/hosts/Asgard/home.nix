@@ -121,6 +121,7 @@ in
     pkgs.nerd-fonts.fira-code
     pkgs.nerd-fonts.jetbrains-mono
     pkgs.obsidian
+    pkgs.oath-toolkit
     pkgs.spotify
     pkgs.stow
     pkgs.xclip
@@ -129,6 +130,11 @@ in
     pkgs.maestral-gui
     pkgs.groff
     pkgs.inkscape
+    pkgs.libheif
+    # libheif renamed the old heif-convert CLI to heif-dec.
+    (pkgs.writeShellScriptBin "heif-convert" ''
+      exec ${lib.getBin pkgs.libheif}/bin/heif-dec "$@"
+    '')
     pkgs.vlc
     pkgs.transmission_4-qt
     pkgs.tex-gyre.pagella # Palatino clone
@@ -140,18 +146,20 @@ in
     pkgs.lyx
     pkgs.texliveFull
     pkgs.postgresql
-    pkgs.codex
+    unstable.codex
     pkgs.racket
     pkgs.libreoffice
     pkgs.links2
     pkgs.zoom-us
     pkgs.tree
     pkgs.xorg.xwininfo
-    pkgs.vscode
+    unstable.vscode
     pkgs.openport
     pkgs.fish
     pkgs.pay-respects
     pkgs.bash
+    pkgs.bubblewrap
+    pkgs.oath-toolkit
   ];
   # [62] Unmanaged Packages
 
@@ -474,12 +482,7 @@ bind d kill-pane
     #
     ".emacs.d".source = spacemacs;
     ".spacemacs.d".source = "${dotfiles}/spacemacs";
-    ".codex/config.toml".source = codexConfigFile;
-    ".codex/AGENTS.md".text = ''
-      - You are my terminal coding agent. 
-      - Prefer Nix, C++, and Python3 examples. 
-      - Assume I use git, jujutsu, NixOS, Neovim, and home-manager.
-    '';
+    # Keep ~/.codex fully user-managed so Codex can persist MCP changes.
   };
   # [142] Dotfile Specifications
 
