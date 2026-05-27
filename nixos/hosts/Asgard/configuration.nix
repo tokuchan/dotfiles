@@ -295,6 +295,14 @@ in {
   # Enable Jellyfin
   services.jellyfin.enable = true;
 
+  virtualisation = {
+    containers.enable = true;
+    podman = { 
+      enable = true;
+      dockerCompat = true;
+    };
+  };
+
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
