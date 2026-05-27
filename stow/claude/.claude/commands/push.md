@@ -36,14 +36,19 @@ For `git` or `jj`, run:
 ssh-add -l
 ```
 
-If the output is `The agent has no identities` or contains an error:
+**If no identities are listed:**
+Ask the user to run:
+```
+! ssh-add ~/.ssh/id_ed25519
+```
+Wait for confirmation before proceeding.
 
-1. Tell the user their SSH key is not loaded.
-2. Ask them to run:
-   ```
-   ! ssh-add ~/.ssh/id_ed25519
-   ```
-3. Wait for them to confirm before proceeding. Do not attempt the push with a missing key — it will fail with a confusing error.
+**If a key is listed but the push later fails with "agent refused operation":**
+This machine uses the GPG agent as its SSH agent (`SSH_AUTH_SOCK` → `S.gpg-agent.ssh`). The agent needs a TTY for pinentry. Ask the user to run:
+```
+! gpg-connect-agent updatestartuptty /bye
+```
+Then retry the push. This reattaches the GPG agent to the current terminal so it can prompt for the key passphrase.
 
 If identities are listed, proceed.
 
