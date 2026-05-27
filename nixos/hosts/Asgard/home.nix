@@ -160,6 +160,7 @@ in
     pkgs.bash
     pkgs.bubblewrap
     pkgs.oath-toolkit
+    pkgs.socat
   ];
   # [62] Unmanaged Packages
 
