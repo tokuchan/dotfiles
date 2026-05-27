@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Dispatcher: read commit message from stdin, detect VCS via repo-info, route to the right script.
+set -euo pipefail
+
+msg=$(cat)
+if [ -z "$msg" ]; then
+    echo "do-commit: empty commit message" >&2
+    exit 1
+fi
+
+info=$(repo-info) || { echo "do-commit: not inside a supported repository" >&2; exit 1; }
+vcs=$(echo "$info" | awk '{print $1}')
+
+case "$vcs" in
+    fossil) printf '%s' "$msg" | fossil-do-commit ;;
+    jj)     printf '%s' "$msg" | jj-do-commit ;;
+    git)    printf '%s' "$msg" | git-do-commit ;;
+    *)      echo "do-commit: unknown VCS '$vcs'" >&2; exit 1 ;;
+esac

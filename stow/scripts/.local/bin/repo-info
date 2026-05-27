@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Outputs: "<vcs-type> <root-path>" — one line, token-efficient VCS probe.
+# Priority: fossil > jj > git
+set -euo pipefail
+
+if fossil_root=$(fossil info 2>/dev/null | awk '/^local-root:/ { print $2; exit }') && [ -n "$fossil_root" ]; then
+    echo "fossil ${fossil_root%/}"
+    exit 0
+fi
+
+if jj_root=$(jj root 2>/dev/null); then
+    echo "jj $jj_root"
+    exit 0
+fi
+
+if git_root=$(git rev-parse --show-toplevel 2>/dev/null); then
+    echo "git $git_root"
+    exit 0
+fi
+
+echo "none ." >&2
+exit 1

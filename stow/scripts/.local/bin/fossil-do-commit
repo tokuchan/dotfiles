@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Read commit message from stdin and commit with Fossil.
+set -euo pipefail
+
+msg=$(cat)
+if [ -z "$msg" ]; then
+    echo "fossil-do-commit: empty commit message" >&2
+    exit 1
+fi
+
+tmpfile=$(mktemp /tmp/fossil-commit-msg.XXXXXX)
+trap 'rm -f "$tmpfile"' EXIT
+printf '%s' "$msg" > "$tmpfile"
+
+fossil commit -M "$tmpfile"

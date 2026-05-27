@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Read commit message from stdin and commit with jj.
+# Uses `jj commit` which finalizes the working-copy change and opens a new empty one.
+set -euo pipefail
+
+msg=$(cat)
+if [ -z "$msg" ]; then
+    echo "jj-do-commit: empty commit message" >&2
+    exit 1
+fi
+
+jj commit --message "$msg"
