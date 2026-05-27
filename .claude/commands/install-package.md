@@ -9,9 +9,12 @@ allowed-tools:
   - Bash(grep *)
   - Bash(find *)
   - Bash(make *)
-  - Bash(git *)
+  - Bash(git diff *)
+  - Bash(git status *)
+  - Bash(git add *)
   - Read
   - Edit
+  - Skill
 ---
 
 # /install-package — Add a package to the NixOS dotfiles config
@@ -98,35 +101,23 @@ Show the user the exact diff before proceeding.
 
 ## Step 6 — Optionally dry-build and activate
 
-Ask if they want to validate:
-```sh
-make asgard-nix-dry-build
-```
+Invoke the `/nix-rebuild` skill (if available) or follow its steps directly:
 
-Ask if they want to activate:
-```sh
-make asgard-nix-rebuild-switch
-```
+1. Ask if they want to validate with a dry build first.
+2. Ask if they want to activate (`rebuild-switch`).
 
-Do not run either command without explicit user confirmation.
+Do not run either without explicit user confirmation.
 
 ---
 
 ## Step 7 — Commit (and optionally push)
 
-After the user is satisfied, offer to commit:
+After the user is satisfied, invoke the `/commit` skill. It will:
+- Detect VCS, inspect the diff, draft a Conventional Commits message
+- Ask for approval before committing
+- Offer to push after the commit
 
-```sh
-git add <edited-file>
-git commit -m "Add <pkgname> to <home|system> packages"
-```
-
-Then ask if they want to push:
-```sh
-git push
-```
-
-Do not run either without explicit user confirmation.
+Do not duplicate commit logic here — delegate entirely to `/commit`.
 
 ---
 
