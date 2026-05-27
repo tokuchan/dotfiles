@@ -50,17 +50,11 @@ If either file has uncommitted changes, show the user a summary and ask whether 
 
 ---
 
-## Step 3 — Search nixpkgs for the package
+## Step 3 — Find the package attribute name
 
-Run:
+Invoke the `/nix-search` skill to locate the correct nixpkgs attribute name. It will search stable (and unstable if needed) and return a confirmed `<attrname>`.
 
-```sh
-nix search nixpkgs <argument> 2>/dev/null | head -40
-```
-
-Parse the output to extract candidate attribute names (they look like `legacyPackages.x86_64-linux.<attrname>`). Present the top matches to the user and confirm which one to install. If the search returns nothing, try a broader term or ask the user to clarify.
-
-**Also check** whether home-manager has a managed module for this program by grepping `home.nix` for the pattern `programs\.<name>`:
+**Also check** whether home-manager has a managed module for this program:
 
 ```sh
 grep -n "^  programs\." nixos/hosts/<HOSTNAME>/home.nix
@@ -68,7 +62,7 @@ grep -n "^  programs\." nixos/hosts/<HOSTNAME>/home.nix
 
 If a `programs.<pkgname>` block is already there (just disabled), offer to enable it instead of adding a raw package entry.
 
-**Also check for a duplicate entry** — if the attribute name is already present in the target file, tell the user and stop:
+**Also check for a duplicate entry** — if the attribute name is already present in either target file, tell the user and stop:
 
 ```sh
 grep -n "<attrname>" nixos/hosts/<HOSTNAME>/home.nix nixos/hosts/<HOSTNAME>/configuration.nix
@@ -101,12 +95,7 @@ Show the user the exact diff before proceeding.
 
 ## Step 6 — Optionally dry-build and activate
 
-Invoke the `/nix-rebuild` skill (if available) or follow its steps directly:
-
-1. Ask if they want to validate with a dry build first.
-2. Ask if they want to activate (`rebuild-switch`).
-
-Do not run either without explicit user confirmation.
+Invoke the `/nix-rebuild` skill. It will offer a dry-build first, then ask about activation.
 
 ---
 

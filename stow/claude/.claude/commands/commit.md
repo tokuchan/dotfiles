@@ -18,6 +18,7 @@ allowed-tools:
   - Bash(git-do-commit)
   - Bash(jj-do-commit)
   - Bash(fossil-do-commit)
+  - Skill
 ---
 
 # /commit — Commit changes with Conventional Commits + Keep a Changelog body
@@ -132,9 +133,4 @@ Or call the VCS-specific script directly:
 
 After a successful commit, show the new commit (e.g., `git log -1 --oneline`).
 
-Ask if the user wants to push:
-- git: `git push`
-- jj: `jj git push`
-- fossil: `fossil push`
-
-Do not push without explicit confirmation.
+Ask if the user wants to push. If yes, invoke the `/push` skill — it checks the SSH agent and shows what will be sent before pushing.
