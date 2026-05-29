@@ -87,9 +87,7 @@ Do NOT run `fossil add .` without explicit user approval.
 
 Study the diff output. Use the format that matches the VCS detected in Step 1.
 
-### Format: all VCS (Markdown)
-
-The Fossil repo has `comment-format = markdown` configured, so the same Markdown format works everywhere.
+### Format: git / jj (Markdown)
 
 ```
 <type>(<scope>): <short description>
@@ -111,19 +109,44 @@ The Fossil repo has `comment-format = markdown` configured, so the same Markdown
 * <file-or-component>: <description>
 ```
 
-Include a blank line between each `###` heading and its first list item so Markdown renders the heading as a block before the list.
+### Format: fossil (Fossil Wiki)
+
+Fossil's web UI always renders check-in comments as Fossil Wiki. `comment-format = wiki` is set on this repo so CLI commands render them the same way.
+
+```
+<type>(<scope>): <short description>
+
+== Changed ==
+
+  * <file-or-component>: <what changed and why>
+
+== Added ==
+
+  * <file-or-component>: <description>
+
+== Removed ==
+
+  * <file-or-component>: <description>
+
+== Fixed ==
+
+  * <file-or-component>: <description>
+```
+
+Heading syntax: `== Title ==` — spaces inside the `==` markers are required for Fossil Wiki to recognise the heading. List items: `  * item` — two leading spaces + asterisk + space, at the start of each line.
 
 **Conventional Commits types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 
-**Rules:**
+**Rules (all VCS):**
 - Omit sections that have no entries
 - `<scope>` is optional — use it when changes are clearly scoped to one component/host/package
 - Short description is imperative mood, lowercase, no trailing period, ≤72 chars total for the first line
 - Body entries: one line per meaningful file or component change; skip auto-generated files
 - If the argument hint was provided, use it to guide type/scope selection
 
-**Fossil-only rule:**
-- **Do not use angle brackets (`<` `>`) anywhere** — Fossil's comment verifier flags them as malformed markup. Use backticks for inline code/placeholders (e.g. `` `lot_code` `` not `<lot_code>`) and plain prose for everything else.
+**Fossil-only rules:**
+- **Do not use angle brackets (`<` `>`) anywhere** — Fossil's comment verifier flags them. Use backticks for inline code/placeholders (e.g. `` `lot_code` `` not `<lot_code>`) and plain prose for everything else.
+- **Do not use `###` Markdown headers** — use `== Section ==` Fossil Wiki headers instead.
 
 **Show the draft to the user and ask for approval or edits before committing.**
 
