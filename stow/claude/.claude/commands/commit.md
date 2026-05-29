@@ -85,13 +85,14 @@ Do NOT run `fossil add .` without explicit user approval.
 
 ## Step 3 — Analyze and draft the commit message
 
-Study the diff output. Draft a commit message in this exact format:
+Study the diff output. Use the format that matches the VCS detected in Step 1.
+
+### Format: git / jj (Keep a Changelog headers)
 
 ```
 <type>(<scope>): <short description>
 
 ### Changed
-- <file-or-component>: <what changed and why>
 - <file-or-component>: <what changed and why>
 
 ### Added
@@ -104,15 +105,38 @@ Study the diff output. Draft a commit message in this exact format:
 - <file-or-component>: <description>
 ```
 
+### Format: fossil (Fossil Wiki headers)
+
+```
+<type>(<scope>): <short description>
+
+==Changed==
+  * <file-or-component>: <what changed and why>
+
+==Added==
+  * <file-or-component>: <description>
+
+==Removed==
+  * <file-or-component>: <description>
+
+==Fixed==
+  * <file-or-component>: <description>
+```
+
+Fossil Wiki renders `==Heading==` as a section header in the timeline detail view. Use `  *` (two-space indent + asterisk) for list items — this is valid Fossil Wiki list syntax.
+
 **Conventional Commits types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 
-**Rules:**
-- Omit Keep a Changelog sections that have no entries (don't write empty `### Added` etc.)
+**Rules (all VCS):**
+- Omit sections that have no entries
 - `<scope>` is optional — use it when changes are clearly scoped to one component/host/package
 - Short description is imperative mood, lowercase, no trailing period, ≤72 chars total for the first line
 - Body entries: one line per meaningful file or component change; skip auto-generated files
 - If the argument hint was provided, use it to guide type/scope selection
-- **Do not use angle brackets (`<` `>`) anywhere in the generated message** — Fossil treats them as malformed Wiki markup and rejects the commit. Use backticks for inline code/placeholders (e.g. `` `lot_code` `` not `<lot_code>`) and plain prose for everything else.
+
+**Fossil-only rules:**
+- **Do not use angle brackets (`<` `>`) anywhere** — Fossil treats them as malformed Wiki markup. Use backticks for inline code/placeholders (e.g. `` `lot_code` `` not `<lot_code>`) and plain prose for everything else.
+- **Do not use `###` markdown headers** — use `==Section==` Wiki headers instead.
 
 **Show the draft to the user and ask for approval or edits before committing.**
 
@@ -126,16 +150,20 @@ If the user approved and this is a git repo, confirm which files to `git add` if
 
 ## Step 5 — Commit
 
-Pipe the approved message to the appropriate script:
+Pipe the approved message via a heredoc to avoid bash 5.2+ warnings about newlines before `#` inside quoted arguments:
 
 ```sh
-printf '%s' "<message>" | do-commit
+cat <<'COMMITMSG' | do-commit
+<message>
+COMMITMSG
 ```
 
-Or call the VCS-specific script directly:
+Or call the VCS-specific script directly using the same heredoc pattern:
 - `git-do-commit` — reads from stdin, runs `git commit -F -`
 - `jj-do-commit` — reads from stdin, runs `jj commit --message "$msg"`
-- `fossil-do-commit` — reads from stdin, writes to tmpfile, runs `fossil commit -M <tmpfile>`
+- `fossil-do-commit` — reads from stdin, writes to tmpfile, runs `fossil commit --no-verify-comment -M <tmpfile>`
+
+**Never use `printf '%s' "..."` with a multi-line message** — newlines followed by `#` (from `### Added` etc.) inside a double-quoted argument trigger a bash 5.2 path-validation warning.
 
 ---
 
