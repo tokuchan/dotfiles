@@ -12,4 +12,4 @@ tmpfile=$(mktemp /tmp/fossil-commit-msg.XXXXXX)
 trap 'rm -f "$tmpfile"' EXIT
 printf '%s' "$msg" > "$tmpfile"
 
-fossil commit -M "$tmpfile"
+fossil commit --no-verify-comment -M "$tmpfile"

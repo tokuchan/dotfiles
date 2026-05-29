@@ -14,6 +14,8 @@ allowed-tools:
   - Bash(fossil diff *)
   - Bash(fossil status *)
   - Bash(fossil timeline *)
+  - Bash(fossil extras *)
+  - Bash(fossil add *)
   - Bash(do-commit)
   - Bash(git-do-commit)
   - Bash(jj-do-commit)
@@ -66,11 +68,18 @@ jj has no staging area — all tracked changes in the working copy commit (`@`) 
 ### fossil
 ```sh
 fossil status
+fossil extras
 fossil diff --brief
 fossil timeline -n 5
 ```
 
-Fossil also has no staging area — all local changes are included.
+Fossil has no staging area — all tracked changes are included. `fossil extras` lists untracked files. If any extras exist that should be committed, ask the user whether to add them:
+
+```sh
+fossil add <file>
+```
+
+Do NOT run `fossil add .` without explicit user approval.
 
 ---
 
@@ -131,6 +140,12 @@ Or call the VCS-specific script directly:
 
 ## Step 6 — Confirm and optionally push
 
-After a successful commit, show the new commit (e.g., `git log -1 --oneline`).
+After a successful commit, show the new commit (e.g., `git log -1 --oneline` or `fossil timeline -n 1`).
 
-Ask if the user wants to push. If yes, invoke the `/push` skill — it checks the SSH agent and shows what will be sent before pushing.
+**For git and jj:** Ask if the user wants to push. If yes, invoke the `/push` skill — it checks the SSH agent and shows what will be sent before pushing.
+
+**For fossil:** Check if a remote is configured:
+```sh
+fossil remote list
+```
+Only offer to push if a remote is shown. If there is no remote (local-only repo), do NOT prompt to push — just confirm the commit succeeded.
