@@ -1,6 +1,0 @@
-git-annex is Free Software, licensed as a whole under the [[AGPL]], version 3 or
-higher.
-
-Parts of git-annex are licensed under the GPL, BSD, and other licenses.
-For details, see
-[this file](http://source.git-annex.branchable.com/?p=source.git;a=blob_plain;f=COPYRIGHT;hb=HEAD).

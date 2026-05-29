@@ -1,3 +1,0 @@
-<div .col-sm-3 ##{ident}>
-  <div .sidebar-nav>
-    ^{content}

@@ -1,7 +1,0 @@
-Now git-annex can be used on Android!
-
-[[Installation instructions here|/Android]].
-
-The way it works now is the [[Linux_standalone]] builds of git-annex are run
-inside the Termux app. The old git-annex Android app,
-is no longer being updated, details about it are at [[oldapp]].

@@ -1,3 +1,0 @@
-### Please describe the problem.
-
-Adding a comment or a bug takes easily 15 seconds after pressing “Submit” or “Save”…

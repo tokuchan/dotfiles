@@ -1,1 +1,0 @@
-The 2013 git-annex user survey is in progress [[here|/polls/2013]].

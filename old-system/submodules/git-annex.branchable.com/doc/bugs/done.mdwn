@@ -1,4 +1,0 @@
-recently fixed [[bugs]]
-
-[[!inline pages="(./* or tagged(forum/forumbug)) and link(./done) and !*/Discussion" sort=mtime show=0
-archive=yes feedlimit=10]]

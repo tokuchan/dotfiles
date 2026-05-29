@@ -44,7 +44,16 @@
       (import ./overlays/default.nix)
     ];
     pkgs = import nixpkgs { inherit system; };
-    unstablePkgs = import unstable { inherit system; };
+    unstablePkgs = import unstable {
+      inherit system;
+      config = {
+        allowUnfree = true;
+        allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [
+          "vscode"
+        ];
+      };
+    };
+
     # Fetch the AstroNvim template repository for Neovim config
     astroNvimSrc = pkgs.fetchgit {
       url    = "https://github.com/AstroNvim/template.git";

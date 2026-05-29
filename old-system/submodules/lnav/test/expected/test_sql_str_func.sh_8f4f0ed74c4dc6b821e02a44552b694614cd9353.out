@@ -1,2 +1,0 @@
-Row 0:
-  Column regexp_match(null, 'abc'): (null)

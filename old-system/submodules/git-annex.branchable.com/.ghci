@@ -1,3 +1,0 @@
-:load Common
-:set -XLambdaCase
-:set -fno-warn-tabs

@@ -1,8 +1,0 @@
-    "abc ${DEF} 123"
-dst ^
-qrf      ^----^
-den                ^
-eof                ^
-eval -- "abc xyz 123"
-split:
-  0 ^--------------^ -- abc xyz 123

@@ -1,3 +1,0 @@
-So ends the walkthrough. By now you should be able to use git-annex.
-
-Want more? See [[tips]] for lots more features and advice.

@@ -19,7 +19,7 @@ STOW:= $(ROOT)/stow
 #. ################
 #. [17] Flake Hosts
 #. ################
-FLAKE_ASGARD:= path:$(NIXROOT)#Asgard
+FLAKE_ASGARD:= path:$(NIXROOT)\#Asgard
 #. [17] Flake Hosts
 
 .PHONY: help
@@ -46,7 +46,7 @@ help: ## Show this help page
 	@printf '\n'
 
 asgard-nix-%: ## Run nixos/Makefile target % for host Asgard
-	$(MAKE) -C $(NIXROOT) $* FLAKE='$(ASGARD_FLAKE)'
+	$(MAKE) -C $(NIXROOT) $* FLAKE='$(FLAKE_ASGARD)'
 	
 .PHONY: nix-%
 nix-%: ## Show generic NixOS subproject help
@@ -69,4 +69,3 @@ dotfiles-status: ## Show git status for the dotfiles repository
 .PHONY: dotfiles-pull
 dotfiles-pull: ## Pull the latest changes for the dotfiles repository
 	git pull --ff-only
-

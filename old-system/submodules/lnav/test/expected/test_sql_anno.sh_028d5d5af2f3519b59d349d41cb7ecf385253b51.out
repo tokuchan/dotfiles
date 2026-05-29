@@ -1,5 +1,0 @@
-                 SELECT * FROM FOO
-     sql_keyword ------
-        sql_oper        -
-     sql_keyword          ----
-       sql_ident               ---

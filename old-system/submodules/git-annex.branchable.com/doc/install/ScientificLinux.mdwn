@@ -1,6 +1,0 @@
-There is a version of git-annex in the 
-[EPEL](https://fedoraproject.org/wiki/EPEL) repo. However, it is probably
-quite old.
-
-To install a newer version of git-annex, use the
-[[git-annex-standalone rpm|rpm_standalone]].

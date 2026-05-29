@@ -1,1 +1,0 @@
-The pull and push commands do not have --json-progress support.  Please add.

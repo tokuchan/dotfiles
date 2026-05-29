@@ -1,7 +1,0 @@
-    "'"
-dst ^
-den   ^
-eof   ^
-eval -- "'"
-split:
-  0 ^-^ -- '

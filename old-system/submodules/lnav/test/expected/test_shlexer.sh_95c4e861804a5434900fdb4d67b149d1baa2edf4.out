@@ -1,6 +1,0 @@
-    $FOO
-ref ^--^
-eof    ^
-eval -- bar
-split:
-  0 ^--^ -- bar

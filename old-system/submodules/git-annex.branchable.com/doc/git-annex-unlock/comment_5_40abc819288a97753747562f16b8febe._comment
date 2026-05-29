@@ -1,8 +1,0 @@
-[[!comment format=mdwn
- username="joey"
- subject="""Re: Move file from git annex to just git in one commit"""
- date="2019-09-30T17:29:39Z"
- content="""
-See [[tips/largefiles]], it has recipes for conversion from annex to git and
-from git to annex.
-"""]]

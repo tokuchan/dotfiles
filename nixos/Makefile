@@ -52,7 +52,7 @@ check: ## Run flake checks
 
 .PHONY: update
 update: ## Update flake lock inputs
-	nix flake update path:.
+	nix flake update --flake path:.
 
 .PHONY: gc
 gc: ## Delete old generations and collect garbage

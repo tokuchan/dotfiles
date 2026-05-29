@@ -1,3 +1,0 @@
-
-;SELECT 'mailto:' || :user AS mt
-:echo $mt

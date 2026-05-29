@@ -1,3 +1,0 @@
-Joey blogs about his work here on a semi-daily basis.
-
-[[!inline pages="page(devblog/*)" show=0]]

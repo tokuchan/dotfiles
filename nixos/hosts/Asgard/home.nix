@@ -448,6 +448,21 @@ bind d kill-pane
 
     pinentry.package = pkgs.pinentry-gtk2;
   };
+
+  systemd.user.services.fossil-nullarbor = {
+    Unit = {
+      Description = "Fossil SCM server – Nullarbor";
+      After = [ "network.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.fossil}/bin/fossil server --port 9001 --baseurl https://asgard.tailc58cbc.ts.net ${config.home.homeDirectory}/Repos/nullarbor.fossil";
+      Restart = "on-failure";
+      RestartSec = "5";
+    };
+    Install = {
+      WantedBy = [ "default.target" ];
+    };
+  };
   # [304] Services #
 
   # #######################

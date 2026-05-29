@@ -1,3 +1,0 @@
-Hi,
-
-Is it possible to use hashdirlower layout with S3 special remote, instead of storing all the files in the root of the bucket?

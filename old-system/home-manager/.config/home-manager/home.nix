@@ -498,12 +498,7 @@ bind d kill-pane
     #
     ".emacs.d".source = spacemacsFramework;
     ".spacemacs.d".source = "${myDotfiles}/spacemacs";
-    ".codex/config.toml".source = codexConfigFile;
-    ".codex/AGENTS.md".text = ''
-      - You are my terminal coding agent. 
-      - Prefer Nix, C++, and Python3 examples. 
-      - Assume I use git, jujutsu, NixOS, Neovim, and home-manager.
-    '';
+    # Keep ~/.codex fully user-managed so Codex can persist MCP changes.
   };
   # [142] Dotfile Specifications
 
