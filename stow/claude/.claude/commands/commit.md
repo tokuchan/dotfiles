@@ -112,6 +112,7 @@ Study the diff output. Draft a commit message in this exact format:
 - Short description is imperative mood, lowercase, no trailing period, ≤72 chars total for the first line
 - Body entries: one line per meaningful file or component change; skip auto-generated files
 - If the argument hint was provided, use it to guide type/scope selection
+- **Do not use angle brackets (`<` `>`) anywhere in the generated message** — Fossil treats them as malformed Wiki markup and rejects the commit. Use backticks for inline code/placeholders (e.g. `` `lot_code` `` not `<lot_code>`) and plain prose for everything else.
 
 **Show the draft to the user and ask for approval or edits before committing.**
 
