@@ -150,20 +150,25 @@ If the user approved and this is a git repo, confirm which files to `git add` if
 
 ## Step 5 — Commit
 
-Pipe the approved message via a heredoc to avoid bash 5.2+ warnings about newlines before `#` inside quoted arguments:
+Redirect the message via a heredoc directly to the script's stdin. Do **not** use `printf '%s' "..."` (triggers bash 5.2 newline-before-`#` warning) and do **not** use `cat <<'EOF' | do-commit` (pipeline triggers Claude Code's static path-validation warning):
 
 ```sh
-cat <<'COMMITMSG' | do-commit
+do-commit <<'COMMITMSG'
 <message>
 COMMITMSG
 ```
 
-Or call the VCS-specific script directly using the same heredoc pattern:
+Or call the VCS-specific script directly using the same heredoc redirect:
+
+```sh
+fossil-do-commit <<'COMMITMSG'
+<message>
+COMMITMSG
+```
+
 - `git-do-commit` — reads from stdin, runs `git commit -F -`
 - `jj-do-commit` — reads from stdin, runs `jj commit --message "$msg"`
 - `fossil-do-commit` — reads from stdin, writes to tmpfile, runs `fossil commit --no-verify-comment -M <tmpfile>`
-
-**Never use `printf '%s' "..."` with a multi-line message** — newlines followed by `#` (from `### Added` etc.) inside a double-quoted argument trigger a bash 5.2 path-validation warning.
 
 ---
 
