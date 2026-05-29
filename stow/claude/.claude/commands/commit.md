@@ -111,19 +111,23 @@ Study the diff output. Use the format that matches the VCS detected in Step 1.
 <type>(<scope>): <short description>
 
 ==Changed==
-  * <file-or-component>: <what changed and why>
+
+* <file-or-component>: <what changed and why>
 
 ==Added==
-  * <file-or-component>: <description>
+
+* <file-or-component>: <description>
 
 ==Removed==
-  * <file-or-component>: <description>
+
+* <file-or-component>: <description>
 
 ==Fixed==
-  * <file-or-component>: <description>
+
+* <file-or-component>: <description>
 ```
 
-Fossil Wiki renders `==Heading==` as a section header in the timeline detail view. Use `  *` (two-space indent + asterisk) for list items — this is valid Fossil Wiki list syntax.
+Fossil Wiki renders `==Heading==` as a section header in the timeline detail view. Use `*` at the **left margin** (no leading spaces) for list items — Fossil Wiki only recognises unordered list items when `*` or `-` appears at the start of the line. Include a blank line between the heading and the first list item.
 
 **Conventional Commits types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 
