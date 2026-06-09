@@ -290,6 +290,7 @@ in {
   services.tailscale = {
     enable = true;
     openFirewall = true; # Open UDP/41641.
+    extraUpFlags = [ "--ssh" "--operator=seans" ];
   };
 
   # Enable Jellyfin
