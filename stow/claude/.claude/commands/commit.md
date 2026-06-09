@@ -11,6 +11,8 @@ allowed-tools:
   - Bash(jj diff *)
   - Bash(jj status *)
   - Bash(jj log *)
+  - Bash(jj split *)
+  - Bash(jj describe *)
   - Bash(fossil diff *)
   - Bash(fossil status *)
   - Bash(fossil timeline *)
@@ -65,6 +67,8 @@ jj log -r @ --no-graph -T 'description'
 
 jj has no staging area — all tracked changes in the working copy commit (`@`) are included.
 
+After reviewing `jj diff --stat`, assess whether the changeset spans **multiple logical features** (e.g., a new command plus its tests plus an unrelated refactor). If it does, proceed to Step 2.5 before drafting messages. If it's a single cohesive change, skip to Step 3.
+
 ### fossil
 ```sh
 fossil status
@@ -80,6 +84,63 @@ fossil add <file>
 ```
 
 Do NOT run `fossil add .` without explicit user approval.
+
+---
+
+## Step 2.5 — Split jj working copy into atomic commits (jj only)
+
+Skip this step if the VCS is not jj, or if the changeset is a single cohesive feature.
+
+### Detect and propose
+
+If the diff spans multiple logical features, propose a split plan to the user:
+
+```
+Proposed atomic commits:
+  A — feat(signatures): add 2-up imposition command
+      files: src/pdf/signatures.py, src/pdf/commands/signatures.py, tests/test_signatures.py
+
+  B — feat(blank): add blank page renderer with typst
+      files: src/pdf/blank.py, src/pdf/commands/blank.py, tests/test_blank.py
+
+  (remaining) — chore: register new commands in cli
+      files: src/pdf/cli.py
+```
+
+Show the plan and ask for approval or edits. Do not proceed until the user approves.
+
+### Execute splits
+
+For each group except the last, repeat this pattern:
+
+**1. If aggregating files (e.g. `cli.py`) appear in the group, edit them to the intermediate state** — only include the additions relevant to this group. This keeps the split accurate.
+
+**2. Split the selected files out of `@`:**
+```sh
+EDITOR=true jj split -- src/pdf/signatures.py src/pdf/commands/signatures.py tests/test_signatures.py src/pdf/cli.py
+```
+`EDITOR=true` bypasses the interactive editor. The selected files become a new commit inserted *before* `@`.
+
+**3. Describe the split-off commit (it is now `@-`, the parent of the current working copy):**
+```sh
+jj describe @- -m "feat(signatures): add 2-up imposition command"
+```
+
+**4. If the aggregating file was edited to an intermediate state, restore it** to include the next feature's additions before the next split round.
+
+Repeat steps 1–4 for each intermediate group.
+
+### Final group
+
+When only the last group's changes remain in `@`, commit them with `jj-do-commit` in Step 5 as normal.
+
+### Verify after all splits
+
+```sh
+jj log -r '..@' --no-graph -T 'change_id.short() ++ " " ++ description.first_line() ++ "\n"'
+```
+
+Show the resulting commit chain to the user before moving on.
 
 ---
 
