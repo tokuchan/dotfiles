@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# nix-run — run a command inside the nearest Nix flake's default dev shell.
+#
+# Usage: nix-run <command> [args...]
+#   nix-run make ui-test
+#   nix-run npx shadow-cljs compile test
+#
+# Walks up from the current directory to find the nearest flake.nix,
+# then enters that flake's #default devShell and runs the command.
+set -euo pipefail
+
+dir="$PWD"
+while [ "$dir" != "/" ]; do
+    if [ -f "$dir/flake.nix" ]; then
+        exec nix develop "$dir#default" --command "$@"
+    fi
+    dir="$(dirname "$dir")"
+done
+
+printf 'nix-run: no flake.nix found in %s or any parent directory\n' "$PWD" >&2
+exit 1
