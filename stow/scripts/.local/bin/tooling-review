@@ -7,23 +7,48 @@
 # Sections: skills, local scripts, Makefile targets, CLAUDE.md excerpt
 set -euo pipefail
 
+COMMANDS_DIR="$HOME/.claude/commands"
 SKILLS_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 LOCAL_BIN="$HOME/.local/bin"
 
-# ── Existing skills ───────────────────────────────────────────────────────────
-printf '## Existing skills (%s)\n\n' "$SKILLS_DIR"
+_list_md_dir() {
+    local dir="$1"
+    if [ -d "$dir" ]; then
+        local found=0
+        for f in "$dir"/*.md; do
+            [ -f "$f" ] || continue
+            found=1
+            name=$(basename "$f" .md)
+            desc=$(awk '/^description:/ { sub(/^description: */, ""); print; exit }' "$f")
+            tools=$(awk '/^allowed-tools:/,/^[^-]/' "$f" 2>/dev/null | grep '^\s*-' | \
+                    sed 's/.*- //' | tr '\n' ' ' || true)
+            printf '  /%-20s %s\n' "$name" "${desc:-no description}"
+            [ -n "$tools" ] && printf '    tools: %s\n' "$tools"
+        done
+        if [ "$found" -eq 0 ]; then printf '  (none)\n'; fi
+    else
+        printf '  (dir not found: %s)\n' "$dir"
+    fi
+}
+
+# ── User commands ─────────────────────────────────────────────────────────────
+printf '## User commands (%s)\n\n' "$COMMANDS_DIR"
+_list_md_dir "$COMMANDS_DIR"
+
+# ── Installed skills ──────────────────────────────────────────────────────────
+printf '\n## Installed skills (%s)\n\n' "$SKILLS_DIR"
 if [ -d "$SKILLS_DIR" ]; then
-    for f in "$SKILLS_DIR"/*.md; do
+    found=0
+    for f in "$SKILLS_DIR"/*/SKILL.md; do
         [ -f "$f" ] || continue
-        name=$(basename "$f" .md)
-        desc=$(awk -F': ' '/^description:/ { sub(/^description: */, ""); print; exit }' "$f")
-        tools=$(awk '/^allowed-tools:/,/^[^-]/' "$f" 2>/dev/null | grep '^\s*-' | \
-                sed 's/.*- //' | tr '\n' ' ')
-        printf '  /%-20s %s\n' "$name" "${desc:-no description}"
-        [ -n "$tools" ] && printf '    tools: %s\n' "$tools"
+        found=1
+        name=$(basename "$(dirname "$f")")
+        desc=$(awk '/^description:/ { sub(/^description: */, ""); print; exit }' "$f")
+        printf '  %-22s %s\n' "$name" "${desc:-no description}"
     done
+    if [ "$found" -eq 0 ]; then printf '  (none)\n'; fi
 else
-    printf '  (skills dir not found: %s)\n' "$SKILLS_DIR"
+    printf '  (dir not found: %s)\n' "$SKILLS_DIR"
 fi
 
 # ── Local scripts ─────────────────────────────────────────────────────────────
@@ -31,6 +56,8 @@ printf '\n## Local scripts (%s)\n\n' "$LOCAL_BIN"
 if [ -d "$LOCAL_BIN" ]; then
     for f in "$LOCAL_BIN"/*; do
         [ -f "$f" ] && [ -x "$f" ] || continue
+        IFS= read -r _shebang < "$f" 2>/dev/null || continue
+        case "$_shebang" in '#!'*) ;; *) continue ;; esac
         first=$(head -2 "$f" | tail -1 | sed 's/^#[[:space:]]*//')
         printf '  %-24s %s\n' "$(basename "$f")" "${first:-}"
     done
