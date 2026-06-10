@@ -17,19 +17,38 @@ tooling-review
 
 This outputs: existing skills (with descriptions and allowed tools), local scripts in `~/.local/bin/`, Makefile targets in the current directory, and the first 60 lines of CLAUDE.md.
 
-## Step 2 — Analyze the session for friction patterns
+## Step 2 — Analyze the session along three tracks
 
-Look back over the current conversation for patterns that wasted tokens or required repeated manual steps:
+Scan the current conversation for each track independently.
 
-- Commands you ran 3+ times with the same structure
-- Multi-step sequences you had to orchestrate manually each time
-- Information you had to re-derive that could be captured in a script
-- Tool calls that could be replaced by a single local script invocation
-- Subcommands or flags you had to remember and type out
+### Track A — Friction patterns (repeated manual work)
+
+- Commands run 3+ times with the same structure
+- Multi-step sequences orchestrated manually each time
+- Information re-derived that could be captured in a script
+- Subcommands or flags that had to be remembered and typed out
+
+### Track B — Consolidation opportunities
+
+Look for 2+ commands that always appear together in a fixed sequence. These are candidates for a single script that wraps the whole sequence. Ask: "Could one call replace all of this?"
+
+Examples:
+- `jj diff --stat` followed by reading files and drafting messages → could be a `jj-summarize-changes` script
+- `make test && make lint` always run back-to-back → already a `make gate` candidate
+
+### Track C — Tool-first gaps
+
+Compare the raw shell commands and Bash tool calls made during this session against the Step 1 snapshot. Flag every case where an existing script or skill was available but a raw command sequence was used instead.
+
+Ask for each identified gap: "What tool should have been called here, and what stopped me from using it?"
+
+These gaps are the highest-priority findings — they reveal where the AI's tool awareness broke down.
 
 ## Step 3 — Propose improvements
 
-For each identified pattern, propose ONE of:
+**Before proposing anything:** cross-check against the Step 1 snapshot. If a similar tool already exists, propose an improvement to it rather than a new one.
+
+For each finding, propose ONE of:
 
 1. **New local script** (`~/.local/bin/<name>`) — for sequences of shell commands that produce structured output or automate a workflow. Scripts run locally and cost nothing.
 
@@ -52,8 +71,8 @@ For each identified pattern, propose ONE of:
 
 List each proposed change as a table or bulleted list:
 
-| Type | Name | What it does | Replaces / reduces |
-|---|---|---|---|
+| Type | Name | What it does | Track | Replaces / reduces |
+|---|---|---|---|---|
 
 Do NOT implement anything yet. Wait for the user to approve or adjust the plan.
 
@@ -68,3 +87,21 @@ Once the user approves, implement the changes in this order:
 After implementing, commit the changes:
 - Scripts/skills in dotfiles → commit to the dotfiles repo via `/commit`
 - Makefile/repo changes → commit to the project repo via `/commit`
+
+## Step 6 — Enforce tool-first in future sessions
+
+Check whether `~/.claude/CLAUDE.md` already contains a tool-first rule (grep for "tooling-review" or "tool-first").
+
+If the rule is absent, append the following block to `~/.claude/CLAUDE.md` (create the file if it doesn't exist):
+
+```markdown
+## Tool-first workflow
+
+Before proposing or running any multi-step shell sequence, check the `tooling-review`
+snapshot for an existing tool. Prefer invoking a script or skill over raw shell commands —
+it costs fewer tokens, keeps workflows repeatable, and surfaces existing tools to the user.
+
+Run `tooling-review` at the start of sessions where tooling work is expected.
+```
+
+If the rule is already present, skip this step.
