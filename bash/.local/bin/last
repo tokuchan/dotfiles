@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+function printHelp
+{
+    cat <<EOF
+
+    last: Print the output of the last-run command to stdou, if possible.
+
+    This command tries to fetch the output from the last-run command, then
+    print it to stdout. This only works if the terminal supports it, and will
+    print nothing otherwise.
+
+EOF
+}
+
+fail() {
+    printf '%s\n' "$*" >&2
+    printHelp
+    exit 1
+}
+
+have() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+last_from_kitty() {
+    [[ -n "${KITTY_WINDOW_ID:-}" ]] || return 1
+    have kitty || return 1
+
+    local output
+    if output="$(kitty @ get-text --self --extent=last_cmd_output 2>&1)"; then
+        printf '%s' "${output}"
+        return 0
+    fi
+
+    if [[ "${output}" == *"Remote control is disabled"* ]]; then
+        fail "last: kitty remote control is disabled. Enable 'allow_remote_control yes' in kitty.conf and restart kitty."
+    fi
+
+    printf '%s\n' "${output}" >&2
+    return 1
+}
+
+last_from_iterm2() {
+    [[ "${TERM_PROGRAM:-}" == "iTerm.app" ]] || return 1
+    have osascript || return 1
+    have pbpaste || return 1
+
+    osascript >/dev/null <<'EOF'
+tell application "System Events"
+    tell process "iTerm2"
+        click menu item "Select Output of Last Command" of menu "Edit" of menu bar item "Edit" of menu bar 1
+        delay 0.05
+        click menu item "Copy" of menu "Edit" of menu bar item "Edit" of menu bar 1
+    end tell
+end tell
+EOF
+
+    pbpaste
+}
+
+last_from_konsole() {
+    [[ -n "${KONSOLE_DBUS_SESSION:-}${KONSOLE_VERSION:-}" ]] || return 1
+    have xdotool || return 1
+    have xclip || return 1
+
+    xdotool key --clearmodifiers ctrl+shift+c >/dev/null 2>&1
+    sleep 0.05
+    xclip -o -selection clipboard
+}
+
+if [[ -n "$1" && "${1}" == "--help" ]]; then
+    printHelp
+    exit 0
+fi
+
+if last_from_kitty; then
+    exit 0
+fi
+
+if last_from_iterm2; then
+    exit 0
+fi
+
+if last_from_konsole; then
+    exit 0
+fi
+
+if [[ -n "${TMUX:-}" ]]; then
+    fail "last: no tmux-compatible backend succeeded. Kitty works in native kitty windows; iTerm2 and Konsole need their own shell integration and UI automation backends."
+fi
+
+fail "last: no supported backend succeeded. Supported backends are kitty, iTerm2, and Konsole."

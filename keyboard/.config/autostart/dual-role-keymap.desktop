@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Dual-Role Keymap
+Comment=Caps as Esc on tap/Ctrl on hold, Shift taps as parentheses
+Exec=/home/seans/.local/bin/apply-laptop-keymap
+Terminal=false
+X-GNOME-Autostart-enabled=true

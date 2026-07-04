@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+real_codex=/usr/local/bin/codex
+
+if [[ "${CODEX_FORCE_ALT_SCREEN:-0}" == "1" ]]; then
+    exec "$real_codex" "$@"
+fi
+
+args=()
+has_no_alt_screen=0
+for arg in "$@"; do
+    if [[ "$arg" == "--no-alt-screen" ]]; then
+        has_no_alt_screen=1
+    fi
+    args+=("$arg")
+done
+
+if [[ "$has_no_alt_screen" == "0" ]]; then
+    args=(--no-alt-screen "${args[@]}")
+fi
+
+# Work around terminal-specific TUI/input issues by making Codex run against
+# the generic xterm terminfo rather than Kitty-specific session metadata.
+env \
+    -u KITTY_INSTALLATION_DIR \
+    -u KITTY_PID \
+    -u KITTY_PUBLIC_KEY \
+    -u KITTY_WINDOW_ID \
+    -u TERMINFO \
+    TERM=xterm-256color \
+    "$real_codex" "${args[@]}"

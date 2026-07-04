@@ -1,4 +1,12 @@
 function fish_prompt
+    if set -q __last_fish_seen_prompt
+        __last_fish_emit "D;$status"
+    else
+        set -g __last_fish_seen_prompt 1
+    end
+
+    __last_fish_emit A
+
     # This prompt shows:
     # - green lines if the last return command is OK, red otherwise
     # - your user name, in red if root or yellow otherwise
@@ -155,4 +163,6 @@ function fish_prompt
     set_color -o red
     echo -n 'λ '
     set_color normal
+
+    __last_fish_emit B
 end

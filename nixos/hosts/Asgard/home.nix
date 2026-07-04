@@ -219,7 +219,24 @@ in
     enable = true;
     bashrcExtra = ''
     function in { xclip -o -selection clipboard; }
-    function out { xclip -i -selection clipboard; }
+    function out {
+      if [[ -t 0 ]]; then
+        local tmp
+        tmp="$(mktemp)" || return 1
+
+        if last >"${tmp}"; then
+          xclip -i -selection clipboard <"${tmp}"
+          local copy_status=$?
+          rm -f "${tmp}"
+          return "${copy_status}"
+        fi
+
+        rm -f "${tmp}"
+        return 1
+      fi
+
+      xclip -i -selection clipboard
+    }
     function g { if (( $# > 0 )); then git "$@"; else lazygit; fi; }
     '';
   };

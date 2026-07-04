@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+function printHelp
+{
+    cat >&2 <<EOF
+    apply-laptop-keymap: Update keymap to my normal settings.
+
+    This utility will set up my keyboard with the following settings:
+
+    * Tapping left or right shift will insert ( and ) respectively.
+    * Tapping CapsLock will insert Esc.
+    * Holding CapsLock and tapping another key will insert Ctrl-<other-key>.
+
+    Use restore-default-keymap to reverse these changes.
+    N.b.: Make certain DISPLAY is properly set, and both xmodmap and xcape are
+    available.
+EOF
+}
+
+if [[ -z "${DISPLAY:-}" ]]; then
+    printHelp
+    exit 0
+fi
+
+if ! command -v xmodmap >/dev/null 2>&1; then
+    printHelp
+    exit 0
+fi
+
+if ! command -v xcape >/dev/null 2>&1; then
+    printHelp
+    exit 0
+fi
+
+if [[ "${1:-}" == "--help" ]]; then
+    printHelp
+    exit 0
+fi
+
+# Give Caps Lock its own control keysym so tap-to-Esc applies only to Caps,
+# not to the real left Control key.
+xmodmap -e 'clear lock'
+xmodmap -e 'remove control = Control_R' >/dev/null 2>&1 || true
+xmodmap -e 'keycode 66 = Control_R NoSymbol Control_R NoSymbol Control_R'
+xmodmap -e 'add control = Control_R'
+
+pkill -x xcape >/dev/null 2>&1 || true
+
+# Tapped keys:
+# - Caps Lock -> Escape
+# - Left Shift -> (
+# - Right Shift -> )
+exec xcape -t 175 -e 'Control_R=Escape;Shift_L=parenleft;Shift_R=parenright'

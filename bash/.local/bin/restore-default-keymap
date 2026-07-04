@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -z "${DISPLAY:-}" ]]; then
+    exit 0
+fi
+
+if ! command -v xmodmap >/dev/null 2>&1; then
+    exit 0
+fi
+
+pkill -x xcape >/dev/null 2>&1 || true
+
+xmodmap -e 'clear lock'
+xmodmap -e 'remove control = Control_R' >/dev/null 2>&1 || true
+xmodmap -e 'keycode 66 = Caps_Lock NoSymbol Eisu_toggle Caps_Lock'
+xmodmap -e 'add lock = Caps_Lock'
