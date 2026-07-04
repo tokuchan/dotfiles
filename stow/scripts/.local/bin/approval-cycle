@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# approval-cycle — generate approved files then verify they all pass.
+#
+# 1. Loads TEST_DATABASE_URL from .env if not already in the environment.
+# 2. Runs APPROVE=1 <binary> to create/update .approved.txt files.
+# 3. Runs <binary> without APPROVE to confirm they pass.
+# 4. Reports which files changed.
+#
+# Usage: approval-cycle [binary] [catch2-args...]
+#   binary defaults to ./build/test_approval
+set -euo pipefail
+
+BINARY="${1:-./build/test_approval}"
+shift 2>/dev/null || true  # remaining args forwarded to binary
+
+# Load .env if TEST_DATABASE_URL is not already exported.
+if [ -z "${TEST_DATABASE_URL:-}" ] && [ -f .env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . ./.env
+    set +a
+fi
+
+if [ -z "${TEST_DATABASE_URL:-}" ]; then
+    printf 'error: TEST_DATABASE_URL not set\n' >&2
+    printf '  add it to .env:  TEST_DATABASE_URL=postgresql://user:pw@host:port/dbname\n' >&2
+    exit 1
+fi
+
+if [ ! -x "$BINARY" ]; then
+    printf 'error: test binary not found or not executable: %s\n' "$BINARY" >&2
+    printf '  run make nix-build first\n' >&2
+    exit 1
+fi
+
+export TEST_DATABASE_URL
+
+# Snapshot approved dir so we can report what changed.
+APPROVED_DIR=$(dirname "$BINARY")/../tests/approval/expected
+APPROVED_DIR=$(cd "$APPROVED_DIR" 2>/dev/null && pwd || echo "")
+
+_before=""
+if [ -d "$APPROVED_DIR" ]; then
+    _before=$(find "$APPROVED_DIR" -name '*.approved.txt' -exec sha256sum {} \; 2>/dev/null | sort)
+fi
+
+printf '==> generating approved files\n'
+APPROVE=1 "$BINARY" "$@"
+
+printf '\n==> verifying all approved files pass\n'
+"$BINARY" "$@"
+
+# Report which files changed.
+if [ -d "$APPROVED_DIR" ]; then
+    _after=$(find "$APPROVED_DIR" -name '*.approved.txt' -exec sha256sum {} \; 2>/dev/null | sort)
+    _new=$(comm -13 <(echo "$_before") <(echo "$_after") | awk '{print $2}' | xargs -r -I{} basename {})
+    if [ -n "$_new" ]; then
+        printf '\n==> approved files updated:\n'
+        echo "$_new" | sed 's/^/   /'
+    else
+        printf '\n==> no approved files changed\n'
+    fi
+fi

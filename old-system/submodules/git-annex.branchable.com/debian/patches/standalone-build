@@ -1,0 +1,76 @@
+From: Yaroslav Halchenko <debian@onerussian.com>
+Subject: Patch debian/ to provide a standalone build of git-annex
+
+Origin: NeuroDebian
+Last-Update: 2015-04-20
+
+--- a/debian/control
++++ b/debian/control
+@@ -95,6 +95,7 @@ Build-Depends:
+ 	git (>= 1:2.22),
+ 	rsync,
+ 	curl,
++	locales,
+ 	openssh-client,
+ 	git-remote-gcrypt (>= 0.20130908-6),
+ 	gnupg,
+@@ -105,15 +106,15 @@ Vcs-Git: git://git.joeyh.name/git-annex
+ Homepage: http://git-annex.branchable.com/
+ XS-Testsuite: autopkgtest
+ 
+-Package: git-annex
++Package: git-annex-standalone
+ Architecture: any
+ Section: utils
+-Depends: ${misc:Depends}, ${shlibs:Depends},
+-	git (>= 1:2.22),
++Conflicts: git-annex
++Provides: git-annex
++Depends: ${misc:Depends},
++	git,
+ 	netbase,
+-	rsync,
+-	curl,
+-	openssh-client (>= 1:5.6p1)
++	openssh-client
+ Recommends: 
+ 	lsof,
+ 	gnupg,
+@@ -133,7 +134,7 @@ Suggests:
+ 	uftp,
+ 	yt-dlp,
+ Breaks: datalad (< 0.12.3~)
+-Description: manage files with git, without checking their contents into git
++Description: manage files with git, without checking their contents into git -- standalone build
+  git-annex allows managing large files with git, without storing the file 
+  contents in git. It can sync, backup, and archive your data, offline
+  and online. Checksums and encryption keep your data safe and secure. Bring
+@@ -152,3 +153,7 @@ Description: manage files with git, with
+  noticing when files are changed, and automatically committing them
+  to git and transferring them to other computers. The git-annex webapp
+  makes it easy to set up and use git-annex this way.
++ .
++ This package provides a standalone bundle build of git-annex, which
++ should be installable on any more or less recent Debian or Ubuntu
++ release.
+--- /dev/null
++++ b/debian/install
+@@ -0,0 +1 @@
++tmp/git-annex.linux usr/lib
+--- /dev/null
++++ b/debian/links
+@@ -0,0 +1,2 @@
++/usr/lib/git-annex.linux/git-annex /usr/bin/git-annex
++/usr/lib/git-annex.linux/git-annex-shell /usr/bin/git-annex-shell
+--- a/debian/rules
++++ b/debian/rules
+@@ -41,4 +41,9 @@ override_dh_strip:
+ override_dh_makeshlibs:
+ 	dh_makeshlibs --noscripts
+ 
++# For portability to older systems which do not support default (since
++# buster) .xz for components of the .deb
++override_dh_builddeb:
++	dh_builddeb -- -Zgzip
++
+ endif

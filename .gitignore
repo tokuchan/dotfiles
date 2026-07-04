@@ -225,3 +225,4 @@ git/.config/git/gitk
 *.uuid
 result
 nixos/pkgs/westinghouse-whtp203e/Westinghouse_Linux_driver.deb
+nixos/flake.lock.bak

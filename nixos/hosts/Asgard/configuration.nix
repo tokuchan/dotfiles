@@ -2,7 +2,18 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, home-manager, ... }:
+# Contents
+# (Search for the boxed numbers to find the unique TOC entry)
+#
+# [15] Bootloader
+# [23] NTFS Configuration
+# [44] Networking
+# [58] Internationalization
+# [82] Video Drivers
+# [100] Desktop Setup
+# [147] System & General User Settings
+
+{ config, pkgs, lib, home-manager, ... }:
 
 let
   westinghouseDriver = pkgs.callPackage ../../pkgs/westinghouse-whtp203e {
@@ -15,11 +26,17 @@ in {
       ./hardware-configuration.nix
     ];
 
-  # Bootloader.
+  # #################
+  # [15] Bootloader #
+  # #################
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   #boot.supportedFilesystems = [ "ntfs" ];
+  # [15] Bootloader #
 
+  # #########################
+  # [23] NTFS Configuration #
+  # #########################
   # Add NTFS filesystem
   #fileSystems."/mnt/c" =
   #{
@@ -27,7 +44,11 @@ in {
   #  fsType = "ntfs-3g";
   #  options = [ "rw" "uid=1000" ];
   #};
+  # [23] NTFS Configuration #
 
+  # #################
+  # [44] Networking #
+  # #################
   networking.hostName = "Asgard"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
@@ -37,7 +58,11 @@ in {
 
   # Enable networking
   networking.networkmanager.enable = true;
+  # [44] Networking #
 
+  # ###########################
+  # [58] Internationalization #
+  # ###########################
   # Set your time zone.
   time.timeZone = "America/New_York";
 
@@ -55,7 +80,11 @@ in {
     LC_TELEPHONE = "en_US.UTF-8";
     LC_TIME = "en_US.UTF-8";
   };
+  # [58] Internationalization #
 
+  # ####################
+  # [82] Video Drivers #
+  # ####################
   # Set up NVIDIA drivers for better video performance.
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.graphics.enable = true;
@@ -68,8 +97,11 @@ in {
 
   boot.blacklistedKernelModules = [ "nouveau" ];
   boot.kernelParams = [ "nvidia-drm.modeset=1" ];
+  # [82] Video Drivers #
 
-
+  # #####################
+  # [100] Desktop Setup #
+  # #####################
   # Enable the X11 windowing system.
   # You can disable this if you're only using the Wayland session.
   services.xserver.enable = true;
@@ -111,6 +143,15 @@ in {
 
   # Enable touchpad support (enabled default in most desktopManager).
   # services.xserver.libinput.enable = true;
+  # [100] Desktop Setup #
+
+  # ######################################
+  # [147] System & General User Settings #
+  # ######################################
+  # Contents
+  #
+  # [50] Allow Proprietary Software
+  # ######################################
 
   # Enable the nix command and flake support
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -118,11 +159,15 @@ in {
   # Stop prompting for sudo password.
   security.sudo.wheelNeedsPassword = false;
 
+  # Install the fish shell before setting it as default.
+  programs.fish.enable = true;
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.seans = {
     isNormalUser = true;
     description = "Sean R. Spillane";
     extraGroups = [ "networkmanager" "wheel" ];
+    shell = pkgs.fish;
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
@@ -152,8 +197,21 @@ in {
     # Add any missing dynamic libraries for unpackaged programs here, not in environment.systemPackages.
   ];
 
-  # Allow unfree packages
-  nixpkgs.config.allowUnfree = true;
+  # #################################
+  # [50] Allow Proprietary Software #
+  # #################################
+
+  nixpkgs.config = {
+    allowUnfree = true;
+    allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
+      "obsidian"
+      "spotify"
+      "zoom-us"
+      "vscode"
+    ];
+  };
+  # [50] Allow Proprietary Software #
+  # [147] System & General User Settings #
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
@@ -167,6 +225,7 @@ in {
     fish
     git
     podman
+    podman-compose
     brave
     lazygit
     zoom
@@ -236,11 +295,91 @@ in {
   # Enable Jellyfin
   services.jellyfin.enable = true;
 
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
+  # Ollama — local LLM server with CUDA acceleration
+  services.ollama = {
+    enable = true;
+    acceleration = "cuda";
+    loadModels = [
+      "qwen2.5-coder:14b"
+      "devstral"
+    ];
+  };
+
+  # Open WebUI — browser chat interface for local models (http://<tailscale-ip>:8080)
+  # Binds to all interfaces; firewall restricts to tailscale0 only (see below).
+  services.open-webui = {
+    enable = true;
+    host = "0.0.0.0";
+    port = 8080;
+    environment = {
+      OLLAMA_BASE_URL = "http://127.0.0.1:11434";
+      WEBUI_AUTH = "false"; # Tailscale provides network-level auth
+    };
+  };
+
+  # LiteLLM proxy — Anthropic-API-compatible gateway (http://<tailscale-ip>:4000)
+  # Routes local model names to ollama and claude-* names to Anthropic.
+  # Claude Code usage: set ANTHROPIC_BASE_URL=http://100.92.224.101:4000
+  # Secrets: create /etc/litellm/secrets.env containing ANTHROPIC_API_KEY=sk-ant-...
+  services.litellm = {
+    enable = true;
+    host = "0.0.0.0";
+    port = 4000;
+    # environmentFile must exist before activation; create it if missing:
+    #   sudo install -Dm600 /dev/null /etc/litellm/secrets.env
+    #   echo 'ANTHROPIC_API_KEY=sk-ant-...' | sudo tee /etc/litellm/secrets.env
+    environmentFile = "/etc/litellm/secrets.env";
+    settings = {
+      model_list = [
+        # Local models via ollama
+        {
+          model_name = "qwen-coder-14b";
+          litellm_params = {
+            model = "ollama/qwen2.5-coder:14b";
+            api_base = "http://127.0.0.1:11434";
+          };
+        }
+        {
+          model_name = "devstral";
+          litellm_params = {
+            model = "ollama/devstral";
+            api_base = "http://127.0.0.1:11434";
+          };
+        }
+        # Anthropic models (uses ANTHROPIC_API_KEY from environmentFile)
+        {
+          model_name = "claude-sonnet-4-6";
+          litellm_params = {
+            model = "anthropic/claude-sonnet-4-6";
+            api_key = "os.environ/ANTHROPIC_API_KEY";
+          };
+        }
+        {
+          model_name = "claude-opus-4-7";
+          litellm_params = {
+            model = "anthropic/claude-opus-4-7";
+            api_key = "os.environ/ANTHROPIC_API_KEY";
+          };
+        }
+      ];
+      litellm_settings = {
+        drop_params = true; # ignore unsupported params rather than erroring
+      };
+    };
+  };
+
+  virtualisation = {
+    containers.enable = true;
+    podman = { 
+      enable = true;
+      dockerCompat = true;
+    };
+  };
+
+  # Firewall — default policy is deny; only explicitly opened ports are allowed.
+  # LLM services (open-webui :8080, litellm :4000) are accessible only over Tailscale.
+  # Ollama (:11434) stays on 127.0.0.1 and is never exposed externally.
+  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 4000 8080 ];
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions

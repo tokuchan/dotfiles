@@ -1,0 +1,41 @@
+## Pick your OS
+
+[[!table format=dsv header=yes data="""
+detailed instructions             | quick install
+[[Linux|linux_standalone]]        | 
+&nbsp;&nbsp;[[Debian]]            | `apt-get install git-annex`
+&nbsp;&nbsp;[[Ubuntu]]            | `apt-get install git-annex`
+&nbsp;&nbsp;[[Fedora]]            | `yum install git-annex`
+&nbsp;&nbsp;[[ArchLinux]]         | `pacman -S git-annex`
+&nbsp;&nbsp;[[AlpineLinux]]       | `apk add git-annex`
+&nbsp;&nbsp;[[NixOS]]             | `nix-env -i git-annex`
+&nbsp;&nbsp;[[Gentoo]]            | `emerge git-annex`
+&nbsp;&nbsp;[[Guix]]              | `guix package -i git-annex`
+&nbsp;&nbsp;[[Void]]              | `xbps-install git-annex`
+&nbsp;&nbsp;[[ScientificLinux]]   |
+&nbsp;&nbsp;[[RHEL]]              |
+&nbsp;&nbsp;[[openSUSE]]          | `zypper in git-annex`
+&nbsp;&nbsp;[[Docker]]            | 
+&nbsp;&nbsp;[[conda]]             | `conda install -c conda-forge git-annex`
+[[OSX]]                           |
+&nbsp;&nbsp;[[OSX/Homebrew]]      | `brew install git-annex`
+[[FreeBSD]]                       | `pkg install hs-git-annex`
+[[OpenBSD]]                       | `pkg_add git-annex`
+[[Android]]                       | **beta**
+[[Windows]]                       | **beta**
+"""]]
+
+## Historical builds
+
+Many of historical builds available from the [https://downloads.kitenet.net/.git/](https://downloads.kitenet.net/.git/) git-annex repository.  Visit [downloads.kitenet.net](https://downloads.kitenet.net/) for more information.
+
+## Building it yourself
+
+git-annex is [[Free Software|license]], written in [Haskell](http://www.haskell.org/).
+Experienced users should not find it too hard to build and install
+it [[from source|fromsource]].
+
+## See also
+
+ * [[autobuild overview|builds]]
+ * [[upgrades]]

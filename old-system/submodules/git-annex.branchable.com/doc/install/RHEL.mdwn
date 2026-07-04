@@ -1,0 +1,4 @@
+git-annex is available in the [EPEL](https://fedoraproject.org/wiki/EPEL) repo.
+
+If that package is too old, you can also use the 
+[[git-annex-standalone rpm|rpm_standalone]].

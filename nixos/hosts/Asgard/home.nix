@@ -1,4 +1,5 @@
-{ config, pkgs, lib, spacemacs, unstable, dotfiles, astroNvimTemplate, ... }:
+{ config, pkgs, lib, dotfiles, spacemacs, unstable, astroNvimTemplate, ... }:
+  # ######################################
 
 # Contents
 # (Search for the boxed numbers to find the unique TOC entry)
@@ -25,19 +26,8 @@
 # [66] Define codex setup
 
 let
-  # #######################
-  # [7] Personal Repo Setup
-  # #######################
-
-  # --- Your personal repos (edit these) ---
-  # dotfiles are provided via flake input
-  myDotfiles = dotfiles;
-
-  # spacemacsFramework and astroNvimTemplate are provided via flake inputs
-
   # Helper to timestamp backups
   timestamp = "$(date +%Y%m%d-%H%M%S)";
-# [7] Personal Repo Setup
 
 # ######################################################################
 # [47] Add unstable packages (so I can live at head for certain things).
@@ -95,21 +85,6 @@ in
   home.stateVersion = "25.05"; # Please read the comment before changing.
   # [34] Basic Settings
 
-  # #################################
-  # [50] Allow Proprietary Software #
-  # #################################
-
-  nixpkgs.config = {
-    allowUnfree = true;
-    allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-      "obsidian"
-      "spotify"
-      "zoom-us"
-      "vscode"
-    ];
-  };
-  # [50] Allow Proprietary Software #
-
   # ######################
   # [59] Enable fontconfig
   # ######################
@@ -146,6 +121,7 @@ in
     pkgs.nerd-fonts.fira-code
     pkgs.nerd-fonts.jetbrains-mono
     pkgs.obsidian
+    pkgs.oath-toolkit
     pkgs.spotify
     pkgs.stow
     pkgs.xclip
@@ -154,6 +130,11 @@ in
     pkgs.maestral-gui
     pkgs.groff
     pkgs.inkscape
+    pkgs.libheif
+    # libheif renamed the old heif-convert CLI to heif-dec.
+    (pkgs.writeShellScriptBin "heif-convert" ''
+      exec ${lib.getBin pkgs.libheif}/bin/heif-dec "$@"
+    '')
     pkgs.vlc
     pkgs.transmission_4-qt
     pkgs.tex-gyre.pagella # Palatino clone
@@ -165,14 +146,21 @@ in
     pkgs.lyx
     pkgs.texliveFull
     pkgs.postgresql
-    pkgs.codex
+    unstable.codex
     pkgs.racket
     pkgs.libreoffice
     pkgs.links2
     pkgs.zoom-us
     pkgs.tree
     pkgs.xorg.xwininfo
-    pkgs.vscode
+    unstable.vscode
+    pkgs.openport
+    pkgs.fish
+    pkgs.pay-respects
+    pkgs.bash
+    pkgs.bubblewrap
+    pkgs.oath-toolkit
+    pkgs.socat
   ];
   # [62] Unmanaged Packages
 
@@ -186,7 +174,6 @@ in
   programs.bat.enable = true;
   programs.btop.enable = true;
   programs.emacs.enable = true;
-  programs.git.enable = true;
   programs.jujutsu.enable = false;
   programs.lazydocker.enable = true;
   programs.lazygit.enable = true;
@@ -202,15 +189,36 @@ in
   # ##########################################
   # [119] Managed Packages with Customizations
   # ##########################################
+  # [221] programs.git
   # [217] programs.bash
   # [158] programs.eza
-  # [167] programs.fish
   # [176] programs.neovim
   # [189] programs.nushell
   # [198] programs.tmux
   # [336] programs.zoxide
   # [348] programs.onedrive
   # [217] programs.direnv
+
+  # ##################
+  # [221] programs.git
+  # ##################
+  programs.git = {
+    enable = true;
+
+    # GPG
+    signing = {
+      key = "2CFB34472C0A32DCE9A68331BF5AD387E51A0441";
+      signByDefault = true;
+    };
+
+    settings = {
+      user.name = "Sean Spillane";
+      user.email = "sean@spillane.us";
+      gpg.format = "openpgp";
+      gpg.program = "gpg";
+    };
+  };
+  # [221] programs.git
 
   # ###################
   # [217] programs.bash
@@ -250,15 +258,6 @@ in
     icons = "auto";
   };
   # [158] programs.eza
-
-  # ###################
-  # [167] programs.fish
-  # ###################
-  programs.fish = {
-    enable = true;
-    #interactiveShellInit = "${myDotfiles}/fish/.config/fish/config.fish";
-  };
-  # [167] programs.fish
 
   # #####################
   # [176] programs.neovim
@@ -457,12 +456,14 @@ bind d kill-pane
   # ################
 
   services.gpg-agent = {
-    defaultCacheTtl = 86400;
-    defaultCacheTtlSsh = 86400;
     enable = true;
     enableSshSupport = true;
+    defaultCacheTtl = 86400;
+    defaultCacheTtlSsh = 86400;
     maxCacheTtl = 86400;
-    pinentry.package = pkgs.pinentry-curses;
+    maxCacheTtlSsh = 86400;
+
+    pinentry.package = pkgs.pinentry-gtk2;
   };
   # [304] Services #
 
@@ -499,13 +500,8 @@ bind d kill-pane
     #   ~/.spacemacs.d  -> your personal config (your repo)
     #
     ".emacs.d".source = spacemacs;
-    ".spacemacs.d".source = "${myDotfiles}/spacemacs";
-    ".codex/config.toml".source = codexConfigFile;
-    ".codex/AGENTS.md".text = ''
-      - You are my terminal coding agent. 
-      - Prefer Nix, C++, and Python3 examples. 
-      - Assume I use git, jujutsu, NixOS, Neovim, and home-manager.
-    '';
+    ".spacemacs.d".source = "${dotfiles}/spacemacs";
+    # Keep ~/.codex fully user-managed so Codex can persist MCP changes.
   };
   # [142] Dotfile Specifications
 
@@ -515,7 +511,6 @@ bind d kill-pane
   # [416] qfreplace.lua
   # [431] telescope.lua
   # [456] vim-surround.nvim
-  # [471] fish/functions
   # [479] git/config
   # [490] jj/config.toml
   # [499] maestral.desktop
@@ -533,26 +528,14 @@ bind d kill-pane
       else
         bsdtar --strip-components=1 -xf ${astroNvimTemplate} -C $out
       fi
-      if [ -d ${myDotfiles}/nvim ]; then
-        cp -r ${myDotfiles}/nvim/. $out/
+      if [ -d ${dotfiles}/nvim ]; then
+        cp -r ${dotfiles}/nvim/. $out/
       fi
     '';
     recursive = true;
     force     = true;  # replace any prior directory/symlink
   };
 
-  # ####################
-  # [471] fish/functions
-  # ####################
-  # [471] fish configuration directory
-  # fish configuration directory mapping disabled (managed outside Home Manager)
-  # xdg.configFile."fish" = {
-  #   source = "${myDotfiles}/fish/.config/fish";
-  #   recursive = true;
-  #   force = true;
-  # };
-  #xdg.configFile."fish/config.fish".source = config.lib.file.mkOutOfStoreSymlink "${myDotfiles}/fish/.config/fish/config.fish";
-  # [471] fish/functions
 
   # ################
   # [479] git/config

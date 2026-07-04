@@ -1,0 +1,14 @@
+[[!comment format=mdwn
+ username="joey"
+ subject="""comment 16"""
+ date="2021-08-16T19:08:29Z"
+ content="""
+The concurrency problem is fixed now.
+
+All special remotes now do incremental hashing in most cases
+(on linux, subset on other OS's).
+
+Only thing remaining is:
+Retrieval from export/import special remotes does not do incremental
+hashing (except for versioned ones, which sometimes use retrieveKeyFile).
+"""]]

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Read commit message from stdin and commit with git.
+set -euo pipefail
+
+git commit -F -

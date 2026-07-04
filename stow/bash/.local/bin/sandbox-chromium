@@ -1,0 +1,67 @@
+#!/usr/bin/env nix-shell
+#!nix-shell -i bash -p xorg.xorgserver xorg.xrandr weston chromium wl-clipboard
+
+set -euo pipefail
+
+# Save the host display (before overriding DISPLAY), default to :0 if unset
+HOST_DISPLAY="${DISPLAY:-:0}"
+printf "%40s = %s\n" HOST_DISPLAY "${HOST_DISPLAY}"
+
+# Parse optional display number argument
+# If first arg is a number, treat it as display number; else default to 99
+if [[ $# -gt 0 && "$1" =~ ^[0-9]+$ ]]; then
+  DISPLAY_NUM="$1"
+  shift
+else
+  DISPLAY_NUM=99
+fi
+# Set nested Xephyr display and default geometry
+DISPLAY=":${DISPLAY_NUM}"
+GEOMETRY="1280x800"
+printf "%40s = %s\n" DISPLAY "$DISPLAY"
+printf "%40s = %s\n" GEOMETRY "$GEOMETRY"
+
+# Auto-detect host display geometry to scale Xephyr window
+if command -v xrandr >/dev/null 2>&1; then
+  HOST_GEOMETRY=$(xrandr --display "$HOST_DISPLAY" \
+    | awk '/ connected primary/ {print $4; exit}' \
+    | sed 's/+.*//')
+  if [[ -n "$HOST_GEOMETRY" ]]; then
+    GEOMETRY="$HOST_GEOMETRY"
+  fi
+fi
+printf "%40s = %s\n" HOST_GEOMETRY "$HOST_GEOMETRY"
+printf "%40s = %s\n" GEOMETRY "$GEOMETRY"
+
+# Create isolated Chromium profile directory
+USER_DATA_DIR=$(mktemp -d -t chromium-profile-XXXXXX)
+printf "%40s = %s\n" USER_DATA_DIR "$USER_DATA_DIR"
+
+#Xephyr -ac -screen 4502x2532 :1 & sleep 1; DISPLAY=:1 XDG_RUNTIME_DIR=/tmp/xdg-weston weston --backend=x11-backend.so --socket=wayland-xephyr --width=4502 --height=2532 & WAYLAND_DISPLAY=wayland-xephyr XDG_RUNTIME_DIR=/tmp/xdg-weston chromium &
+
+# Cleanup: remove profile and kill background processes
+#cleanup() {
+#  rm -rf "$USER_DATA_DIR"
+#  kill "${TWM_PID:-}" "${XEPHYR_PID:-}" >/dev/null 2>&1 || true
+#}
+#trap cleanup EXIT
+
+# Show correct shell
+printf "#!nix-shell p xorg.xorgserver weston chromium wl-clipboard\n"
+
+# Start Xephyr server
+printf "Xephyr -ac -screen %s %s & sleep 1; " "$GEOMETRY" "$DISPLAY"
+
+# Prepare XDG directory
+rm -rf /tmp/xdg-weston
+mkdir -p /tmp/xdg-weston
+chmod 700 /tmp/xdg-weston
+
+# Start weston
+printf "DISPLAY=%s XDG_RUNTIME_DIR=/tmp/xdg-weston weston --backend=x11-backend.so --socket=wayland-xephyr --width=4502 --height=2532 & " "$DISPLAY"
+
+# Launch Chromium with isolated profile in the Xephyr display (pass additional args)
+printf "WAYLAND_DISPLAY=wayland-xephyr XDG_RUNTIME_DIR=/tmp/xdg-weston chromium --user-data-dir=\"%s\" \"$@\"\nrm -rf \"%s\"\n" "$USER_DATA_DIR" "$USER_DATA_DIR"
+
+printf "To copy from main to Xephyr, run 'out | DISPLAY=%s wl-copy'\n" "$DISPLAY"
+printf "To copy from Xephyr to main, run 'DISPLAY=%s wl-paste | in'\n" "$DISPLAY"
