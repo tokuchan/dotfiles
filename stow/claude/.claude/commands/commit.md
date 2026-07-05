@@ -22,6 +22,11 @@ allowed-tools:
   - Bash(git-do-commit)
   - Bash(jj-do-commit)
   - Bash(fossil-do-commit)
+  - Bash(make *)
+  - Bash(flake8-diff)
+  - Bash(grep *)
+  - Bash(cat CLAUDE.md)
+  - Bash(cat Makefile)
   - Skill
 ---
 
@@ -42,6 +47,33 @@ repo-info
 ```
 
 Output is `<vcs-type> <root-path>`. If it fails (exit 1), tell the user and stop.
+
+---
+
+## Step 1.5 — Run the project gate
+
+Before inspecting changes, check whether the project defines a gate command:
+
+1. Look for a `gate` target in `Makefile` (run `cat Makefile` or `cat CLAUDE.md` if already in context).
+2. If a `gate` target (or equivalent quality gate) exists, run it now:
+
+```sh
+make gate
+```
+
+**If the gate fails:** run `flake8-diff` to check whether the failures are in files you changed:
+
+```sh
+flake8-diff
+```
+
+- If `flake8-diff` **exits 0** (no violations in changed files): all failures are pre-existing in untouched files. Show the pre-existing list, explain this, and ask the user whether to proceed or fix first.
+- If `flake8-diff` **exits 1** (violations in your changed files): new errors introduced by the current changes. Report them and stop — do not commit until fixed.
+- If `flake8-diff` **exits 2** (VCS or flake8 unavailable): report the full gate failure and stop.
+
+**If no gate target exists:** check `CLAUDE.md` for any documented pre-commit instructions (e.g. `make test`, a lint script, a type-check step). Run whatever is specified. If nothing is documented, skip this step.
+
+**If the gate passes (or was skipped):** continue to Step 2.
 
 ---
 
@@ -142,6 +174,11 @@ jj log -r '..@' --no-graph -T 'change_id.short() ++ " " ++ description.first_lin
 
 Show the resulting commit chain to the user before moving on.
 
+> **Commit ownership after splits — read before Step 5:**
+> - Split-off commits (`@-`, `@--`, …) already have their descriptions set via `jj describe`. They are **done** — do NOT pass them to `jj-do-commit`.
+> - `@` (the current working copy) contains the **last group's changes** and still has no description. `jj-do-commit` commits exactly `@`. Draft its message now in Step 3.
+> - If you find yourself re-drafting a message for an earlier group after `jj-do-commit` ran, something has gone wrong — check `jj log` before continuing.
+
 ---
 
 ## Step 3 — Analyze and draft the commit message
@@ -210,6 +247,18 @@ Heading syntax: `== Title ==` — spaces inside the `==` markers are required fo
 - **Do not use `###` Markdown headers** — use `== Section ==` Fossil Wiki headers instead.
 
 **Show the draft to the user and ask for approval or edits before committing.**
+
+### CHANGELOG check (feat and fix commits only)
+
+If the commit type is `feat` or `fix`, verify that `CHANGELOG.md` has an entry under `## [Unreleased]`:
+
+```sh
+grep -A 20 '\[Unreleased\]' CHANGELOG.md | head -20
+```
+
+- If the `[Unreleased]` section is **empty** (nothing between it and the next `##`): stop, remind the user of the project's changelog rule (per CLAUDE.md), and ask them to add an entry before you commit.
+- If entries **exist**: continue — assume they cover the current change.
+- If `CHANGELOG.md` **does not exist** in this project: skip this check.
 
 ---
 

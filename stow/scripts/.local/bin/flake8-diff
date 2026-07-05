@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# flake8-diff — run flake8 only on Python files changed in the working copy.
+# Exit 0: no violations in changed files (pre-existing errors in untouched files ignored).
+# Exit 1: violations found in changed files.
+# Exit 2: error (not in a VCS repo, flake8 not found, etc.).
+set -euo pipefail
+
+vcs_info=$(repo-info 2>/dev/null) || {
+  echo "flake8-diff: not in a VCS repo" >&2
+  exit 2
+}
+vcs=$(awk '{print $1}' <<< "$vcs_info")
+
+case "$vcs" in
+  git)
+    mapfile -t files < <(git diff --name-only HEAD 2>/dev/null)
+    ;;
+  jj)
+    mapfile -t files < <(jj status 2>/dev/null | awk '/^[MAD] /{print $2}')
+    ;;
+  fossil)
+    mapfile -t files < <(fossil changes 2>/dev/null | awk 'NF>=2{print $NF}')
+    ;;
+  *)
+    echo "flake8-diff: unsupported VCS: $vcs" >&2
+    exit 2
+    ;;
+esac
+
+# Filter to existing .py files
+py_files=()
+for f in "${files[@]+"${files[@]}"}"; do
+  [[ "$f" == *.py ]] && [[ -f "$f" ]] && py_files+=("$f")
+done
+
+if [[ ${#py_files[@]} -eq 0 ]]; then
+  echo "flake8-diff: no changed Python files"
+  exit 0
+fi
+
+echo "flake8-diff: checking ${#py_files[@]} changed Python file(s):"
+printf '  %s\n' "${py_files[@]}"
+echo
+
+# Run flake8: prefer uv (project-local), fallback to system
+if command -v uv >/dev/null 2>&1 && [[ -f pyproject.toml ]]; then
+  UV_NO_CACHE=1 uv run flake8 "${py_files[@]}"
+elif command -v flake8 >/dev/null 2>&1; then
+  flake8 "${py_files[@]}"
+else
+  echo "flake8-diff: flake8 not found (install it or use a project with uv + pyproject.toml)" >&2
+  exit 2
+fi
