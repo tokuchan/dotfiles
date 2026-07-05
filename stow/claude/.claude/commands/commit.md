@@ -117,6 +117,19 @@ fossil add <file>
 
 Do NOT run `fossil add .` without explicit user approval.
 
+### fish_variables guard (all VCS)
+
+If the pending changes touch a file named `fish_variables` (fish's universal-variable
+dump), check its diff for `SETUVAR` lines on any of these session-scoped variables that
+should never be committed as universal (`-U`) — they're meant to be set per-shell with
+`set -x`, not persisted machine-wide:
+
+- `PINENTRY_USER_DATA` (forces pinentry mode; see nixos/pkgs/pinentry-auto) — add more
+  here as they come up.
+
+If a blocklisted line appears, stop and tell the user which variable and value, and ask
+whether to exclude it from the commit (and unset it with `set -Ue <name>`) before proceeding.
+
 ---
 
 ## Step 2.5 — Split jj working copy into atomic commits (jj only)
