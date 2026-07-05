@@ -161,6 +161,7 @@ in
     pkgs.bubblewrap
     pkgs.oath-toolkit
     pkgs.socat
+    pkgs.mosh
   ];
   # [62] Unmanaged Packages
 
@@ -446,7 +447,7 @@ bind d kill-pane
     maxCacheTtl = 86400;
     maxCacheTtlSsh = 86400;
 
-    pinentry.package = pkgs.pinentry-gtk2;
+    pinentry.package = pkgs.pinentry-auto;
   };
 
   systemd.user.services.fossil-nullarbor = {
