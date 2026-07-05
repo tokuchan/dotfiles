@@ -37,6 +37,13 @@ help: ## Show this help page
 	@printf '    %s\n' 'Top-level task runner for dotfiles, NixOS hosts, and future per-host'
 	@printf '    %s\n' 'or per-subproject automation.'
 	@printf '\n'
+	@printf '%s\n' 'NOTES'
+	@printf '    %s\n' 'The claude stow package depends on the scripts package: /commit and'
+	@printf '    %s\n' '/push shell out to executables (repo-info, do-commit, flake8-diff,'
+	@printf '    %s\n' '...) that live under stow/scripts, not stow/claude. Run both'
+	@printf '    %s\n' '"make link-claude" and "make link-scripts" (or just "make link") on'
+	@printf '    %s\n' 'a fresh machine, not link-claude alone.'
+	@printf '\n'
 	@printf '%s\n' 'TARGETS'
 	@awk '\
 		BEGIN { FS=":.*## " } \
