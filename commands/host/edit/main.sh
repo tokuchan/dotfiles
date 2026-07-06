@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 file="${1:?usage: dotfiles host edit <configuration|home|kits|hardware-configuration>}"
-host="$(hostname)"
+host="$("${RUN_ROOT}/dotfiles" host name)"
 target="${RUN_ROOT}/hosts/${host}/nix/${file}.nix"
 
 if [ ! -f "$target" ]; then
