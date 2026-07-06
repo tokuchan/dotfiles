@@ -3,11 +3,11 @@
     "dotfiles": {
       "flake": false,
       "locked": {
-        "lastModified": 1772650911,
-        "narHash": "sha256-S2puzFWqMO073aKUYZcxZ+y0VqaQ/B55PCB78QKDq84=",
+        "lastModified": 1783302053,
+        "narHash": "sha256-NvuhdS0iuL4aTS0XphKwHYyWS7IHYiCj2Aj2TdRWe3o=",
         "ref": "refs/heads/master",
-        "rev": "243fb6cc65c903e688f2d371b7e11e3c3828907f",
-        "revCount": 612,
+        "rev": "81f667e446fd4562cde9b52b5a241bc191e604af",
+        "revCount": 658,
         "type": "git",
         "url": "ssh://git@github.com/tokuchan/dotfiles.git"
       },

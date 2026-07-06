@@ -1,4 +1,4 @@
-{ config, pkgs, lib, dotfiles, spacemacs, unstable, astroNvimTemplate, ... }:
+{ config, pkgs, lib, unstable, ... }:
   # ######################################
 
 # Contents
@@ -346,12 +346,6 @@ in
     #   org.gradle.daemon.idletimeout=3600000
     # '';
 
-    # Spacemacs expects:
-    #   ~/.emacs.d      -> the Spacemacs framework (repo)
-    #   ~/.spacemacs.d  -> your personal config (your repo)
-    #
-    ".emacs.d".source = spacemacs;
-    ".spacemacs.d".source = "${dotfiles}/spacemacs";
     # Keep ~/.codex fully user-managed so Codex can persist MCP changes.
   };
   # [142] Dotfile Specifications
@@ -365,26 +359,7 @@ in
   # [499] maestral.desktop
   # (git/config and jj/config.toml moved to kits/git-config and kits/jujitsu)
 
-  # Declare AstroNvim (template) as your Neovim config.
-  # fetchGit produces a clean tree (no .git), so no need to rm -rf .git.
   xdg.enable = true;
-  xdg.configFile."nvim" = {
-    source = pkgs.runCommand "astro-nvim-config" {
-      buildInputs = [ pkgs.coreutils pkgs.libarchive ];
-    } ''
-      mkdir -p $out
-      if [ -d ${astroNvimTemplate} ]; then
-        cp -r ${astroNvimTemplate}/. $out/
-      else
-        bsdtar --strip-components=1 -xf ${astroNvimTemplate} -C $out
-      fi
-      if [ -d ${dotfiles}/nvim ]; then
-        cp -r ${dotfiles}/nvim/. $out/
-      fi
-    '';
-    recursive = true;
-    force     = true;  # replace any prior directory/symlink
-  };
 
 
 
