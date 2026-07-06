@@ -1,0 +1,5 @@
+# Hosts become a top-level tree with their own nix/stow split; nixos/ is renamed nix/
+
+`nixos/hosts/<host>/` moves to top-level `hosts/<host>/`, split into `hosts/<host>/nix/` (configuration.nix, home.nix, hardware-configuration.nix, kits.nix) and `hosts/<host>/stow/` (Host Stow — dotfiles specific to that one machine, not shared). The remaining shared plumbing that used to live in `nixos/` — `flake.nix`, `overlays/`, `pkgs/` — moves to a renamed top-level `nix/`.
+
+This makes `hosts/<host>/` symmetric with `kits/<name>/`: both are directories with a `nix/` and a `stow/` subdirectory, differing only in scope (one host, opt-in tools shared across hosts respectively). `nixos/` was renamed because, once host configs move out, the name no longer describes its contents — it's shared plumbing used by every Host and every Kit's Nix module, not "the NixOS tree." The `dotfiles host` command family (e.g. `dotfiles host edit configuration`) resolves the current machine's hostname by default to pick which `hosts/<host>/` to act on, mirroring how `dotfiles kit` resolves a Kit by name.

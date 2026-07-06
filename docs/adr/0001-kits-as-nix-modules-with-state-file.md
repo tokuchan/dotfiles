@@ -1,0 +1,5 @@
+# Kits are Nix modules toggled via a per-host state file, not text-patched into home.nix
+
+Package-like tools the user wants to recall and install on demand (Kits) are modeled as Nix modules, each exposing an enable option. Per-host enablement lives in a dedicated generated file (`hosts/<host>/nix/kits.nix`) containing only `{ enabledKits = [...]; }`, imported once by that host's `home.nix`. `dotfiles kit install|remove` rewrites only this small file.
+
+We considered having the task runner insert/remove `kits.<name>.enable = true;` lines directly inside `home.nix`, matching the existing `/install-package` skill's approach of grep-inserting into a raw package list. We rejected this because `home.nix`/`configuration.nix` use a hand-maintained numbered-TOC convention (see repo `CLAUDE.md`); a script mutating that file risks corrupting authored structure, and the risk compounds as more hosts are added. Separating machine-written state into its own file keeps the script's job a trivial, safe list rewrite.
