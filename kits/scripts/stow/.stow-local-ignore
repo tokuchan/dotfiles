@@ -1,2 +1,5 @@
 CONTEXT.md
 docs
+^/README\..*
+^/LICENSE.*
+^/\.git.*
