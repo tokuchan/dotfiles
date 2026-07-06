@@ -1,0 +1,7 @@
+# Kit Container reuses run.sh's own command dispatch, not a new wrapper mechanism
+
+On a Locked-down Host (no usable Nix, but `podman`/`docker` available — e.g. a work-owned managed machine), a Kit can't be installed via Kit Nix at all. Rather than inventing a parallel "generate a wrapper script that shells out to podman" mechanism, a Kit that supports this tier gets a `container/` subdirectory (`pkg` — the nixpkgs attribute to fold into `run.sh`'s own shared toolchain image; `main.sh` — the entrypoint) and `dotfiles kit install <name>` there installs it as an ordinary `run.sh` command with no `dispatch = host` set, so it runs inside `run.sh`'s container by default.
+
+This was the explicit reason `run.sh` was chosen as the task runner in the first place: it already wraps podman/docker, already auto-builds/rebuilds a toolchain image, and already has its own package management (`--add <pkg>` edits its own `flake.nix` above the `# run:packages` sentinel) for exactly this purpose. Building a second, bespoke containerization layer on top would duplicate a mechanism that already exists and is already the tool chosen for this job.
+
+One shared toolchain image is used for all container-delivered Kits, not one image per Kit — consistent with `run.sh`'s own package-management model (one `flake.nix`, one image), and avoids the build/storage overhead of maintaining N separate images for what's usually just "one more CLI tool available in the container."

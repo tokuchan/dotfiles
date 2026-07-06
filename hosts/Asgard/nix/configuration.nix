@@ -203,12 +203,6 @@ in {
 
   nixpkgs.config = {
     allowUnfree = true;
-    allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-      "obsidian"
-      "spotify"
-      "zoom-us"
-      "vscode"
-    ];
   };
   # [50] Allow Proprietary Software #
   # [147] System & General User Settings #

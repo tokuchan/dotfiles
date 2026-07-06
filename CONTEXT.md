@@ -5,8 +5,14 @@ Personal dotfiles and NixOS host configuration repo (host `Asgard`, with more ho
 ## Language
 
 **Kit**:
-A named, reusable bundle for one tool's Nix packaging and/or dotfiles, installable per-host via `dotfiles kit install|remove <name>` (which edits that host's Kit State File). Lives at `kits/<name>/`, split into a `nix/` subdirectory (the Nix module: enable option, package or custom derivation) and a `stow/` subdirectory (that tool's dotfiles — see Kit Stow). Whether a Kit is present on a given host is controlled by that host's Kit State File plus the Default Kits list.
+A named, reusable bundle for one tool, installable per-host via `dotfiles kit install|remove <name>` (which edits that host's Kit State File). Lives at `kits/<name>/`, with up to three subdirectories: `nix/` (home-manager module: enable option, package or custom derivation — see Kit Nix), `stow/` (that tool's dotfiles — see Kit Stow), and `container/` (see Kit Container). Which of these a given install uses depends on the Host Kind; `stow/` applies regardless.
 _Avoid_: "package" alone (ambiguous with Nix Package); "stow package" (the old, now-eliminated top-level concept)
+
+**Kit Nix**:
+The `nix/` subdirectory inside a Kit — a home-manager module declaring `kits.<name>.enable` and, when the Kit needs real packaging, the config behind it. Used on NixOS Hosts and Home-Manager Hosts. Not usable on a Flakes, Legacy-Nix, or Locked-down Host — none of those three have home-manager, only plain Nix (or no Nix at all) to work with.
+
+**Kit Container**:
+The `container/` subdirectory inside a Kit — `pkg` (the nixpkgs attribute name to fold into `run.sh`'s own shared toolchain image) and `main.sh` (the entrypoint run when the tool is invoked). Used on a Locked-down Host in place of Kit Nix: `dotfiles kit install <name>` there wires the Kit up as an ordinary `run.sh` command (no `dispatch = host`, so it runs inside the container by default) instead of touching home-manager. Leverages `run.sh`'s own container auto-build and package management (`--add <pkg>`) rather than inventing a parallel mechanism.
 
 **Default Kits List**:
 A shared (not per-host) list of Kit names enabled on every Host by default. A Host's Kit State File can override this per Kit — `enabledKits` adds Kits not in the default list, `excludedKits` turns off a default Kit for that Host only. Replaces the old top-level `stow/` tree's job of "linked everywhere regardless" — former baseline packages (fish, bash, git, ssh, kitty, claude, etc.) become ordinary Kits that simply appear in this list.
@@ -20,10 +26,32 @@ _Avoid_: "package" alone when Kit is meant
 _Avoid_: "Makefile" (being retired), "run.sh" (that's the vendored engine; the invoked name is `dotfiles`)
 
 **Host**:
-One machine this repo configures (currently only `Asgard`, more planned). Its files live under `hosts/<host>/`. Managed via `dotfiles host ...` commands, which resolve the current machine's hostname by default to pick which `hosts/<host>/` to act on (e.g. `dotfiles host edit configuration` opens `hosts/Asgard/nix/configuration.nix` when run on Asgard). `dotfiles host new <name>` scaffolds a fresh `hosts/<name>/{nix,stow}` for a new machine.
+One machine this repo configures (currently `Asgard`; more planned, not all NixOS). Its files live under `hosts/<host>/`. Managed via `dotfiles host ...` commands, which resolve the current machine's name (see Host Name Resolution) by default to pick which `hosts/<host>/` to act on. `dotfiles host new` scaffolds a fresh `hosts/<name>/{nix,stow}`, probing the live machine to decide which Host Kind it is rather than assuming NixOS.
+
+**Host Name Resolution**:
+`dotfiles host name` — the single place every `host`/`kit` command gets the current machine's identity from, rather than each inlining `hostname` separately. Order: an explicit pinned override (`~/.dotfiles-host` file or `DOTFILES_HOST` env var) first, so any ambiguous machine can just be told the answer once; then `$WSL_DISTRO_NAME` if set (keeps multiple WSL distros on one Windows host distinct even when they'd otherwise share its hostname); then plain `hostname`.
+
+**Host Kind**:
+How much of a Host can be managed declaratively, from most to least: **NixOS Host** → **Home-Manager Host** → **Flakes Host** → **Legacy-Nix Host** → **Locked-down Host**. The top two produce a `flake.nix` output (`nixosConfigurations`/`homeConfigurations`) and so must be signaled by file presence — flake evaluation is pure and can't probe the live machine. The bottom three produce no flake output at all and share the same file layout (just `kits.nix`), so `dotfiles kit install|remove` tells them apart by live detection (does `nix` exist? does it support flakes? if not, is `podman`/`docker` available?) at the moment the command runs, every time — cheap, self-healing, no stale marker to go wrong. `dotfiles host new` probes the live machine once to decide which of only three shapes to scaffold, rather than assuming NixOS: NixOS (unambiguous — `/etc/NIXOS` or `nixos-rebuild` on `PATH`), Home-Manager, or minimal (`kits.nix` only, covering the bottom three Host Kinds identically). The Home-Manager-vs-minimal choice isn't a detectable fact — it's asked once, interactively (`--home-manager`/`--minimal` flags bypass the prompt); if Nix itself isn't even on `PATH` yet the prompt is skipped entirely and it goes minimal, since home-manager needs Nix regardless.
+
+**NixOS Host**:
+A Host where `hosts/<host>/nix/configuration.nix` exists. `flake.nix` produces a `nixosConfigurations.<host>` output; `dotfiles host rebuild-switch` runs `nixos-rebuild switch`. Has the full Host Configuration file set. Kit Nix applies in full.
+
+**Home-Manager Host**:
+A Host with no `configuration.nix` but a `home.nix` — Nix + flakes + home-manager installed standalone, no OS-level management by this repo. Covers Ubuntu, Debian, Arch, macOS, BSD, WSL uniformly for now (no per-distro/OS branching yet — split out a distinct Host Kind later only if one of these actually needs different treatment). `flake.nix` produces a `homeConfigurations.<host>` output; `dotfiles host rebuild-switch` runs `home-manager switch`. Kit Nix applies in full.
+_Avoid_: "Generic Host" (early draft name, replaced once the tiers below it were sharpened)
+
+**Flakes Host**:
+A Host with only `kits.nix` where the live machine has Nix on `PATH` with flakes enabled, but no home-manager. No flake output — nothing to declaratively build. `dotfiles kit install <name>` runs `nix profile install nixpkgs#<name>`, imperative but a real binary on `PATH`. Only works for Kits whose nixpkgs attribute name equals the Kit name (the existing convention from Kit Nix's simple-kit case) — a Kit needing real home-manager config (a `programs.*` block, custom activation) isn't installable here at all; falls back to Kit Container if the Kit has one.
+
+**Legacy-Nix Host**:
+Same as Flakes Host but the live Nix has flakes disabled (common on older/stock installs, or corporate policy). `dotfiles kit install <name>` falls back to `nix-env -iA nixpkgs.<name>`, which needs a `nixpkgs` channel configured rather than a flake reference. Otherwise identical constraints to Flakes Host.
+
+**Locked-down Host**:
+A Host with only `kits.nix`, same file layout as Flakes/Legacy-Nix, but the live machine has no usable Nix at all — a managed/work-owned environment where you can't install system tools, but `podman` or `docker` is available. `dotfiles kit install <name>` uses Kit Container instead: wires the Kit up as an ordinary `run.sh` command (no `dispatch = host`, so it runs in `run.sh`'s own shared toolchain container by default). Kit Stow still applies — stow needs neither Nix nor home-manager, just a `$HOME`.
 
 **Host Configuration**:
-The Nix files for one Host: `hosts/<host>/nix/configuration.nix` (system-level), `hosts/<host>/nix/home.nix` (home-manager level), `hosts/<host>/nix/hardware-configuration.nix`.
+The Nix files for one Host. A NixOS Host has the full set: `configuration.nix`, `home.nix`, `hardware-configuration.nix`, `kits.nix`. A Home-Manager Host has `home.nix` + `kits.nix`. A Flakes, Legacy-Nix, or Locked-down Host has only `kits.nix` — there's no Nix expression to evaluate for them at all, just a plain data file `dotfiles kit install|remove` reads and writes directly.
 
 **Kit State File**:
 `hosts/<host>/nix/kits.nix` — a small, machine-managed file listing `enabledKits` (additions to the Default Kits List) and `excludedKits` (removals from it) for that host. Effective Kits for a host = `(Default Kits List ++ enabledKits) - excludedKits`. The only file `dotfiles kit install|remove` writes to; it never edits the hand-authored `home.nix`/`configuration.nix` directly.
