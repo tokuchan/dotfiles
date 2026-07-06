@@ -230,3 +230,9 @@ nix/flake.lock.bak
 # The task-runner command tree must never be silently swallowed by a
 # generically-named pattern above (e.g. commands/host/build/ vs `build/`).
 !commands/**
+
+# Same problem, different tree: kits/lastpass-cli/ was being swallowed
+# by the old submodule-era `lastpass-cli/` rule above. Kit names will
+# keep colliding with old bare-name patterns from that era (entr,
+# neofetch, lazygit/.local/bin, etc.) -- protect the whole tree.
+!kits/**

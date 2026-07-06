@@ -14,6 +14,9 @@ The `nix/` subdirectory inside a Kit — a home-manager module declaring `kits.<
 **Kit Container**:
 The `container/` subdirectory inside a Kit — `pkg` (the nixpkgs attribute name to fold into `run.sh`'s own shared toolchain image) and `main.sh` (the entrypoint run when the tool is invoked). Used on a Locked-down Host in place of Kit Nix: `dotfiles kit install <name>` there wires the Kit up as an ordinary `run.sh` command (no `dispatch = host`, so it runs inside the container by default) instead of touching home-manager. Leverages `run.sh`'s own container auto-build and package management (`--add <pkg>`) rather than inventing a parallel mechanism.
 
+**Kit Command**:
+The optional `kits/<name>/command` file — its content (one line) is the actual runnable command a Kit provides, when that differs from the Kit's own name (`jujitsu` installs `unstable.jujutsu` but the binary is `jj`; `lastpass-cli` → `lpass`; `git-repo` → `repo`) or when a directory-based Kit simply doesn't have a checkable command at all (most don't — `claude`, `fonts`, `scripts`, etc. are config-only or provide many commands, not one). Opt-in only: absence means "nothing to check" for a directory-based Kit. A `kits/simple-kits.nix` entry is the one exception — it defaults to checking the Kit name itself (name-equals-nixpkgs-attribute is already the working convention there) unless a `command` file overrides it. Consumed by `dotfiles host check`'s activation-drift check and `dotfiles kit list`.
+
 **Default Kits List**:
 A shared (not per-host) list of Kit names enabled on every Host by default. A Host's Kit State File can override this per Kit — `enabledKits` adds Kits not in the default list, `excludedKits` turns off a default Kit for that Host only. Replaces the old top-level `stow/` tree's job of "linked everywhere regardless" — former baseline packages (fish, bash, git, ssh, kitty, claude, etc.) become ordinary Kits that simply appear in this list.
 
