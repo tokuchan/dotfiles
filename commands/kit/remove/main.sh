@@ -25,19 +25,30 @@ if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix"
   echo "Disabled '${name}' on ${host}. Rebuilding..."
   "${RUN_ROOT}/dotfiles" host rebuild-switch
 else
-  # See commands/kit/install/main.sh for the tier detection this mirrors.
-  if command -v nix >/dev/null 2>&1 && nix show-config 2>/dev/null | grep -q '^experimental-features.*flakes'; then
+  # See commands/kit/install/main.sh for the tier detection and the
+  # nixpkgs_attr gating this mirrors -- only remove via nix profile/
+  # nix-env when we know the Kit actually has a known nixpkgs
+  # attribute (simple-kits.nix entry, or an explicit
+  # kits/<name>/nixpkgs-attribute opt-in).
+  nixpkgs_attr=""
+  if tr '\n' ' ' < "${RUN_ROOT}/kits/simple-kits.nix" 2>/dev/null | grep -o 'names[[:space:]]*=[[:space:]]*\[[^]]*\]' | grep -o '"[^"]*"' | tr -d '"' | grep -qFx "$name"; then
+    nixpkgs_attr="$name"
+  elif [ -f "${RUN_ROOT}/kits/${name}/nixpkgs-attribute" ]; then
+    nixpkgs_attr="$(head -n1 "${RUN_ROOT}/kits/${name}/nixpkgs-attribute")"
+  fi
+
+  if [ -n "$nixpkgs_attr" ] && command -v nix >/dev/null 2>&1 && nix show-config 2>/dev/null | grep -q '^experimental-features.*flakes'; then
     echo "Removing '${name}' via nix profile (Flakes Host)..."
     # `nix profile remove` matches by flake attribute path, not by bare
     # name -- and exits 0 even on a no-match, so there's nothing to
-    # usefully fall back from. legacyPackages.<system>.<name> is what
-    # `nix profile install nixpkgs#<name>` actually records (verified
+    # usefully fall back from. legacyPackages.<system>.<attr> is what
+    # `nix profile install nixpkgs#<attr>` actually records (verified
     # via `nix profile list`); system is hardcoded to x86_64-linux
     # elsewhere in this flake too.
-    nix profile remove "legacyPackages.x86_64-linux.${name}"
-  elif command -v nix >/dev/null 2>&1; then
+    nix profile remove "legacyPackages.x86_64-linux.${nixpkgs_attr}"
+  elif [ -n "$nixpkgs_attr" ] && command -v nix >/dev/null 2>&1; then
     echo "Removing '${name}' via nix-env (Legacy-Nix Host)..."
-    nix-env -e "${name}"
+    nix-env -e "${nixpkgs_attr}"
   elif [ -f "${RUN_ROOT}/commands/${name}/main.sh" ]; then
     echo "Removing '${name}' as a container-dispatched command (Locked-down Host)..."
     rm -rf "${RUN_ROOT}/commands/${name}"
@@ -45,12 +56,15 @@ else
       "${RUN_ROOT}/dotfiles" --remove "$(cat "${RUN_ROOT}/kits/${name}/container/pkg")" || true
     fi
   else
-    echo "Nothing to remove for '${name}' on this host (no nix, no installed container command)." >&2
+    echo "Nothing to remove for '${name}' on this host (no known nixpkgs attribute installed, no container command)." >&2
   fi
 fi
 
 kit_stow_dir="${RUN_ROOT}/kits/${name}/stow"
 if [ -d "$kit_stow_dir" ]; then
-  stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  # See commands/kit/install/main.sh for why this goes through
+  # `dotfiles stow` (containerized, pinned stow version) instead of
+  # bare stow, why --mirror is required, and why no "--" before -D.
+  "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
   echo "Unstowed kits/${name}/stow from \$HOME"
 fi
