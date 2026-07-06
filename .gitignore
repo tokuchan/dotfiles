@@ -224,5 +224,9 @@ git/.config/git/gitk
 *.swp
 *.uuid
 result
-nixos/pkgs/westinghouse-whtp203e/Westinghouse_Linux_driver.deb
-nixos/flake.lock.bak
+nix/pkgs/westinghouse-whtp203e/Westinghouse_Linux_driver.deb
+nix/flake.lock.bak
+
+# The task-runner command tree must never be silently swallowed by a
+# generically-named pattern above (e.g. commands/host/build/ vs `build/`).
+!commands/**
