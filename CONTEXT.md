@@ -17,6 +17,9 @@ The `container/` subdirectory inside a Kit — `pkg` (the nixpkgs attribute name
 **Kit Command**:
 The optional `kits/<name>/command` file — its content (one line) is the actual runnable command a Kit provides, when that differs from the Kit's own name (`jujitsu` installs `unstable.jujutsu` but the binary is `jj`; `lastpass-cli` → `lpass`; `git-repo` → `repo`) or when a directory-based Kit simply doesn't have a checkable command at all (most don't — `claude`, `fonts`, `scripts`, etc. are config-only or provide many commands, not one). Opt-in only: absence means "nothing to check" for a directory-based Kit. A `kits/simple-kits.nix` entry is the one exception — it defaults to checking the Kit name itself (name-equals-nixpkgs-attribute is already the working convention there) unless a `command` file overrides it. Consumed by `dotfiles host check`'s activation-drift check and `dotfiles kit list`.
 
+**Kit nixpkgs Attribute**:
+The optional `kits/<name>/nixpkgs-attribute` file — opts a directory-based Kit into `nix profile install`/`nix-env` on a Flakes/Legacy-Nix Host by declaring its real nixpkgs attribute name. Without it, a directory-based Kit is stow-only on those tiers (a printed note, not a guess) — only a `kits/simple-kits.nix` entry gets that treatment by default, since name-equals-attribute is a real convention there and nowhere else. See docs/adr/0009.
+
 **Default Kits List**:
 A shared (not per-host) list of Kit names enabled on every Host by default. A Host's Kit State File can override this per Kit — `enabledKits` adds Kits not in the default list, `excludedKits` turns off a default Kit for that Host only. Replaces the old top-level `stow/` tree's job of "linked everywhere regardless" — former baseline packages (fish, bash, git, ssh, kitty, claude, etc.) become ordinary Kits that simply appear in this list.
 
@@ -25,8 +28,11 @@ A nixpkgs derivation (or custom derivation under `nix/pkgs/`) declared in a host
 _Avoid_: "package" alone when Kit is meant
 
 **Task Runner**:
-`dotfiles` — a symlink at the repo root to `.run/run.sh` (vendored from `tokuchan/run.sh` as a git submodule at `.run/`). Replaces the Makefile as the single entry point for all repository automation: `dotfiles kit ...`, `dotfiles host ...`, nix rebuilds, stow linking. Commands live in a `commands/` directory tree at the repo root; some dispatch into containers, some dispatch directly on the host.
+`dotfiles` — a symlink at the repo root to `.run/run.sh` (vendored from `tokuchan/run.sh` as a git submodule at `.run/`). Replaces the Makefile as the single entry point for all repository automation: `dotfiles kit ...`, `dotfiles host ...`, nix rebuilds, stow linking. Commands live in a `commands/` directory tree at the repo root; some dispatch into containers, some dispatch directly on the host. Its own container side (`Dockerfile`, top-level `flake.nix`/`flake.lock` — separate from `nix/flake.nix`) is bootstrapped via `--init-container`/`--init-flake`, with packages managed by `--add`/`--remove`.
 _Avoid_: "Makefile" (being retired), "run.sh" (that's the vendored engine; the invoked name is `dotfiles`)
+
+**Containerized Stow**:
+`dotfiles stow` (`commands/stow/`) — runs GNU Stow inside `run.sh`'s own container, pinned to a known-good version, rather than trusting whatever `stow` happens to be on `PATH`. The system-packaged stow on Ubuntu/Debian (2.3.1) has a real bug in `--dotfiles` mode when merging into an already-populated target directory — nearly every real Kit target (`~/.config`, `~/.claude`, `~/.ssh`) — confirmed fixed in 2.4.1. Every `dotfiles kit install|remove` stow call goes through this. Callers must pass `--mirror "$HOME"` at the top level (the container only auto-mounts CWD/project root) and must not add their own `--` before the stow flags (`run.sh` already inserts one before forwarding to `main.sh`). See docs/adr/0008.
 
 **Host**:
 One machine this repo configures (currently `Asgard`; more planned, not all NixOS). Its files live under `hosts/<host>/`. Managed via `dotfiles host ...` commands, which resolve the current machine's name (see Host Name Resolution) by default to pick which `hosts/<host>/` to act on. `dotfiles host new` scaffolds a fresh `hosts/<name>/{nix,stow}`, probing the live machine to decide which Host Kind it is rather than assuming NixOS.
