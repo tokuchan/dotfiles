@@ -61,17 +61,37 @@
       sha256 = "0zy8s2aw24p4gxc71q3l1ik0prgy61rb6y670xq96chkdr4ds4wz";
     };
 
-    # Hosts live at top-level ../hosts/<name>/nix/configuration.nix, one
-    # directory per machine. Discover them instead of hardcoding a single
-    # host, so adding a new host is just "create the directory".
+    # Hosts live at top-level ../hosts/<name>/nix/, one directory per
+    # machine. Discover them instead of hardcoding a single host, so
+    # adding a new host is just "create the directory". A host's Kind is
+    # signaled purely by which files exist -- see CONTEXT.md ("Host
+    # Kind") and docs/adr/0005: configuration.nix present -> NixOS Host
+    # (nixosConfigurations); no configuration.nix but home.nix present ->
+    # Home-Manager Host (homeConfigurations); neither -> a Flakes/
+    # Legacy-Nix/Locked-down Host, which has no flake output at all.
     hostsDir = ../hosts;
-    hostNames = builtins.attrNames (
+    hostEntries = builtins.readDir hostsDir;
+    isHostDir = name: type: type == "directory";
+    hasConfigurationNix = name: builtins.pathExists (hostsDir + "/${name}/nix/configuration.nix");
+    hasHomeNix = name: builtins.pathExists (hostsDir + "/${name}/nix/home.nix");
+
+    nixosHostNames = builtins.attrNames (
+      nixpkgs.lib.filterAttrs (name: type: isHostDir name type && hasConfigurationNix name) hostEntries
+    );
+    homeManagerHostNames = builtins.attrNames (
       nixpkgs.lib.filterAttrs
-        (name: type: type == "directory" && builtins.pathExists (hostsDir + "/${name}/nix/configuration.nix"))
-        (builtins.readDir hostsDir)
+        (name: type: isHostDir name type && !hasConfigurationNix name && hasHomeNix name)
+        hostEntries
     );
 
-    mkHost = name: nixpkgs.lib.nixosSystem {
+    extraSpecialArgs = {
+      spacemacs = inputs.spacemacs;
+      unstable = unstablePkgs;
+      dotfiles = inputs.dotfiles;
+      astroNvimTemplate = astroNvimSrc;
+    };
+
+    mkNixosHost = name: nixpkgs.lib.nixosSystem {
       inherit system;
       specialArgs = { inherit inputs; };
       modules = [
@@ -82,13 +102,17 @@
         (hostsDir + "/${name}/nix/configuration.nix")
         home-manager.nixosModules.home-manager
         {
-          home-manager.extraSpecialArgs = {
-            spacemacs = inputs.spacemacs;
-            unstable = unstablePkgs;
-            dotfiles = inputs.dotfiles;
-            astroNvimTemplate = astroNvimSrc;
-          };
+          home-manager.extraSpecialArgs = extraSpecialArgs;
         }
+      ];
+    };
+
+    mkHomeManagerHost = name: home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      inherit extraSpecialArgs;
+      modules = [
+        { nixpkgs.overlays = overlays; }
+        (hostsDir + "/${name}/nix/home.nix")
       ];
     };
 # [37] Outputs & Parameters #
@@ -99,7 +123,8 @@
         driverSha256 = "sha256-u6bCem/V+WQ4n5k6D05hRARkkWnWyIDI07VFJrXgmuY=";
       };
 
-    nixosConfigurations = nixpkgs.lib.genAttrs hostNames mkHost;
+    nixosConfigurations = nixpkgs.lib.genAttrs nixosHostNames mkNixosHost;
+    homeConfigurations = nixpkgs.lib.genAttrs homeManagerHostNames mkHomeManagerHost;
   };
 }
 
