@@ -22,6 +22,8 @@ dir_names="$(find "$kits_dir" -mindepth 1 -maxdepth 1 -type d -exec basename {} 
 simple_names="$(extract_list "${kits_dir}/simple-kits.nix" names)"
 all_names="$(printf '%s\n%s\n' "$dir_names" "$simple_names" | grep -v '^$' | sort -u)"
 
+printf 'name\tstatus\n'
+
 if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix" ]; then
   # NixOS/Home-Manager Host: status is the declared effective set,
   # (Default Kits List ++ enabledKits) - excludedKits -- see
