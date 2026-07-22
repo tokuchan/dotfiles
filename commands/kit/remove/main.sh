@@ -89,8 +89,24 @@ kit_stow_dir="${RUN_ROOT}/kits/${name}/stow"
 if [ -d "$kit_stow_dir" ]; then
   # See commands/kit/install/main.sh for why this goes through
   # `dotfiles stow` (containerized, pinned stow version) instead of
-  # bare stow, why --mirror is required, and why no "--" before -D.
-  echo "==> Unstowing kits/${name}/stow from \$HOME (via containerized run.sh -- may need to build or pull its toolchain image the first time)..." >&2
-  "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  # bare stow, why --mirror is required, why no "--" before -D, and
+  # why the host's own stow is preferred when it's already new enough
+  # (docs/adr/0012).
+  use_host_stow=0
+  if command -v stow >/dev/null 2>&1; then
+    host_stow_version="$(stow --version 2>/dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n1)"
+    if [ -n "$host_stow_version" ]; then
+      host_stow_num="$(printf '%s' "$host_stow_version" | awk -F. '{ printf "%02d%02d%02d", $1, $2, $3 }')"
+      [ "$host_stow_num" -ge 020401 ] && use_host_stow=1
+    fi
+  fi
+
+  if [ "$use_host_stow" = 1 ]; then
+    echo "==> Unstowing kits/${name}/stow from \$HOME (host stow ${host_stow_version} is new enough -- skipping run.sh's container)..." >&2
+    stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  else
+    echo "==> Unstowing kits/${name}/stow from \$HOME (via containerized run.sh -- may need to build or pull its toolchain image the first time)..." >&2
+    "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  fi
   echo "Unstowed kits/${name}/stow from \$HOME"
 fi

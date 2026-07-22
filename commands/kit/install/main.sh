@@ -127,7 +127,30 @@ if [ -d "$kit_stow_dir" ]; then
   # auto-mount. No "--" before -d: run.sh already inserts its own
   # separator before forwarding args to main.sh, and a second one here
   # would make stow treat -d/-t/--dotfiles as literal package names.
-  echo "==> Stowing kits/${name}/stow -> \$HOME (via containerized run.sh -- may need to build or pull its toolchain image the first time)..." >&2
-  "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  #
+  # Prefer the host's own `stow` when it's already >= 2.4.1 (see
+  # docs/adr/0012): skips the container entirely -- no image build or
+  # pull, and sidesteps run.sh's own flake.lock pin failing to fetch a
+  # dependency (a source tarball an old nixpkgs-unstable revision
+  # points at going missing upstream is a real, recurring Nix failure
+  # mode, not hypothetical -- confirmed live, it's what broke this
+  # exact step). Falls back to the container for everyone else, same
+  # as before.
+  use_host_stow=0
+  if command -v stow >/dev/null 2>&1; then
+    host_stow_version="$(stow --version 2>/dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n1)"
+    if [ -n "$host_stow_version" ]; then
+      host_stow_num="$(printf '%s' "$host_stow_version" | awk -F. '{ printf "%02d%02d%02d", $1, $2, $3 }')"
+      [ "$host_stow_num" -ge 020401 ] && use_host_stow=1
+    fi
+  fi
+
+  if [ "$use_host_stow" = 1 ]; then
+    echo "==> Stowing kits/${name}/stow -> \$HOME (host stow ${host_stow_version} is new enough -- skipping run.sh's container)..." >&2
+    stow -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  else
+    echo "==> Stowing kits/${name}/stow -> \$HOME (via containerized run.sh -- may need to build or pull its toolchain image the first time)..." >&2
+    "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
+  fi
   echo "Stowed kits/${name}/stow -> \$HOME"
 fi

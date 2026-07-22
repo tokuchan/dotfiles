@@ -22,10 +22,33 @@ setup() {
   FIXTURE="$(mktemp -d)"
   mkdir -p "$FIXTURE/hosts/testhost/nix"
   mkdir -p "$FIXTURE/kits/testkit"
+  mkdir -p "$FIXTURE/bin"
+  # Isolates $HOME too, not just RUN_ROOT: if this machine's own `stow`
+  # is >= 2.4.1, kit install/remove's Host Stow Fast Path (docs/adr/0012)
+  # calls it directly against the real $HOME unless overridden here --
+  # confirmed the hard way, a stray symlink actually landed in the real
+  # ~/.config during development of these tests.
+  mkdir -p "$FIXTURE/home"
   : > "$FIXTURE/hosts/testhost/nix/configuration.nix"
   cat > "$FIXTURE/kits/simple-kits.nix" <<'EOF'
 { names = [ ]; }
 EOF
+
+  # These tests are about rollback behavior around the fake dotfiles's
+  # "host rebuild-switch"/stow branches below, not about the Host Stow
+  # Fast Path itself (see tests/06 for that) -- a fake, deliberately
+  # old `stow` on PATH forces every call through that fake dotfiles
+  # container path uniformly, regardless of what real stow (if any)
+  # this machine happens to have.
+  cat > "$FIXTURE/bin/stow" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "stow (GNU Stow) version 2.3.1"
+  exit 0
+fi
+exit 0
+EOF
+  chmod +x "$FIXTURE/bin/stow"
 
   # Stands in for the real `dotfiles` (a symlink to .run/run.sh) --
   # kit install/remove call "${RUN_ROOT}/dotfiles host name" and
@@ -58,14 +81,14 @@ EOF
 
 @test "kit install: kits.nix keeps the Kit enabled when rebuild-switch succeeds" {
   write_kits_nix ""
-  REBUILD_EXIT_CODE=0 run env RUN_ROOT="$FIXTURE" sh "$INSTALL_MAIN" testkit
+  REBUILD_EXIT_CODE=0 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$INSTALL_MAIN" testkit
   [ "$status" -eq 0 ]
   grep -q '"testkit"' "$FIXTURE/hosts/testhost/nix/kits.nix"
 }
 
 @test "kit install: kits.nix is rolled back when rebuild-switch fails" {
   write_kits_nix ""
-  REBUILD_EXIT_CODE=1 run env RUN_ROOT="$FIXTURE" sh "$INSTALL_MAIN" testkit
+  REBUILD_EXIT_CODE=1 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$INSTALL_MAIN" testkit
   [ "$status" -ne 0 ]
   ! grep -q '"testkit"' "$FIXTURE/hosts/testhost/nix/kits.nix"
   [[ "$output" == *"Rolled back"* ]]
@@ -75,7 +98,7 @@ EOF
   mkdir -p "$FIXTURE/kits/testkit/stow/dot-config/testkit"
   : > "$FIXTURE/kits/testkit/stow/dot-config/testkit/config"
   write_kits_nix ""
-  REBUILD_EXIT_CODE=0 STOW_EXIT_CODE=1 run env RUN_ROOT="$FIXTURE" sh "$INSTALL_MAIN" testkit
+  REBUILD_EXIT_CODE=0 STOW_EXIT_CODE=1 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$INSTALL_MAIN" testkit
   [ "$status" -ne 0 ]
   # The Kit is genuinely active now (rebuild-switch succeeded) --
   # rolling kits.nix back here would claim "disabled" while the system
@@ -86,13 +109,13 @@ EOF
 
 @test "kit install: announces the whole-system rebuild before running it" {
   write_kits_nix ""
-  REBUILD_EXIT_CODE=0 run env RUN_ROOT="$FIXTURE" sh "$INSTALL_MAIN" testkit
+  REBUILD_EXIT_CODE=0 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$INSTALL_MAIN" testkit
   [[ "$output" == *"whole-system rebuild"* ]]
 }
 
 @test "kit remove: kits.nix keeps the Kit disabled when rebuild-switch succeeds" {
   write_kits_nix '"testkit"'
-  REBUILD_EXIT_CODE=0 run env RUN_ROOT="$FIXTURE" sh "$REMOVE_MAIN" testkit
+  REBUILD_EXIT_CODE=0 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$REMOVE_MAIN" testkit
   [ "$status" -eq 0 ]
   # Remove moves the name enabledKits -> excludedKits (pre-existing
   # behavior, not something this fix changed) -- "testkit" legitimately
@@ -102,7 +125,7 @@ EOF
 
 @test "kit remove: kits.nix is rolled back when rebuild-switch fails" {
   write_kits_nix '"testkit"'
-  REBUILD_EXIT_CODE=1 run env RUN_ROOT="$FIXTURE" sh "$REMOVE_MAIN" testkit
+  REBUILD_EXIT_CODE=1 run env PATH="$FIXTURE/bin:$PATH" RUN_ROOT="$FIXTURE" HOME="$FIXTURE/home" sh "$REMOVE_MAIN" testkit
   [ "$status" -ne 0 ]
   grep 'enabledKits' "$FIXTURE/hosts/testhost/nix/kits.nix" | grep -q '"testkit"'
   [[ "$output" == *"Rolled back"* ]]
