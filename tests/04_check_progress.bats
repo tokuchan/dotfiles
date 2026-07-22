@@ -43,8 +43,48 @@ teardown() {
   [[ "$output" == *"%"* ]]
 }
 
-@test "progress bar reaches 100% for both counted phases" {
+@test "progress bar persists a 100% completion frame for both counted phases" {
   run env PATH="$STUB_DIR:$PATH" RUN_ROOT="$REPO_ROOT" sh "$CHECK_MAIN" --progress-bar
-  # Once per counted phase (stale-symlink sweep, activation-drift check).
-  [ "$(printf '%s' "$output" | grep -o '100%' | wc -l)" -eq 2 ]
+  # Each counted phase (stale-symlink sweep, activation-drift check)
+  # explicitly redraws and keeps a final 100% "done" frame on screen
+  # (finish_progress only appends a newline, it no longer erases the
+  # last frame) -- exactly once per phase, regardless of whether that
+  # phase's last Kit also happened to print a warning.
+  [ "$(printf '%s' "$output" | grep -o '100% ([0-9]*/[0-9]*) done' | wc -l)" -eq 2 ]
+}
+
+@test "the last thing printed is a persisted 100% completion frame, not erased" {
+  run env PATH="$STUB_DIR:$PATH" RUN_ROOT="$REPO_ROOT" sh "$CHECK_MAIN" --progress-bar
+  [[ "${lines[-1]}" == *"100%"* ]]
+  [[ "${lines[-1]}" == *"done"* ]]
+}
+
+# Counts non-overlapping occurrences of $2 in $1 using pure bash string
+# matching -- grep chokes on literal \r/ESC bytes in the search pattern
+# depending on which grep implementation is on PATH (confirmed: ugrep
+# 7.5.0 errors out trying to parse \033[K as a bracket expression, fixed
+# or not), so this sidesteps that entirely rather than depending on a
+# specific grep's escape handling.
+count_occurrences() {
+  local rest="$1" sub="$2" count=0
+  while [[ "$rest" == *"$sub"* ]]; do
+    count=$((count + 1))
+    rest="${rest#*"$sub"}"
+  done
+  printf '%s' "$count"
+}
+
+@test "every WARNING line clears any in-progress bar frame first" {
+  run env PATH="$STUB_DIR:$PATH" RUN_ROOT="$REPO_ROOT" sh "$CHECK_MAIN" --progress-bar
+  # Regression for the original bug report: draw_progress's bare \r
+  # never ends its line with a real newline, so a WARNING printed right
+  # after it used to land on the same physical line (e.g.
+  # "...claudeWARNING: ..."), which is what actually produced the
+  # visibly scrambled/out-of-order-looking bar. progress_warn now
+  # always clears (\r\033[K) immediately before every single WARNING --
+  # verify that prefix precedes every one of them, not just some.
+  total_warnings="$(count_occurrences "$output" "WARNING")"
+  [ "$total_warnings" -gt 0 ]
+  cleared_warnings="$(count_occurrences "$output" "$(printf '\r\033[K')WARNING")"
+  [ "$cleared_warnings" -eq "$total_warnings" ]
 }

@@ -23,6 +23,30 @@ if [ "$progress" = auto ]; then
   if [ -t 2 ]; then progress=on; else progress=off; fi
 fi
 
+# Bar width: fits "[bar] NNN% (NN/NN) <kit-name>" on one terminal row
+# without wrapping -- a wrapped bar line desyncs \r's "return to column
+# 0" from the row the bar actually occupies, which is what caused
+# frames to visibly overwrite each other out of order. 30 unconditionally
+# if tput isn't available; otherwise responsive to the real terminal
+# width, reserving ~25 columns for the surrounding decoration, clamped
+# to [10, 30] so a very wide terminal doesn't produce a comically long
+# bar and a very narrow one still gets something visible.
+bar_width=30
+if command -v tput >/dev/null 2>&1; then
+  cols="$(tput cols 2>/dev/null || true)"
+  case "$cols" in
+    ''|*[!0-9]*) ;; # non-numeric/empty -- keep the 30 default
+    *)
+      computed=$((cols - 25))
+      if [ "$computed" -lt 10 ]; then
+        bar_width=10
+      elif [ "$computed" -lt 30 ]; then
+        bar_width=$computed
+      fi
+      ;;
+  esac
+fi
+
 # Real progress bar (known total, e.g. "checking the Nth of N Kits"),
 # used by the two phases below that loop over a known list of Kits.
 # nix flake check itself has no discrete steps to count and already
@@ -32,18 +56,21 @@ fi
 draw_progress() {
   # $1 = current, $2 = total, $3 = label
   [ "$progress" = on ] || return 0
-  width=30
-  filled=$(( $1 * width / $2 ))
+  filled=$(( $1 * bar_width / $2 ))
   bar=""
   i=0
   while [ "$i" -lt "$filled" ]; do bar="${bar}#"; i=$((i + 1)); done
-  while [ "$i" -lt "$width" ]; do bar="${bar}-"; i=$((i + 1)); done
+  while [ "$i" -lt "$bar_width" ]; do bar="${bar}-"; i=$((i + 1)); done
   printf '\r\033[K[%s] %3d%% (%d/%d) %s' "$bar" "$(($1 * 100 / $2))" "$1" "$2" "$3" >&2
 }
 
-clear_progress() {
+# Ends the bar's redraw line for good, leaving the last frame drawn
+# (e.g. the 100% one) visible on screen instead of erasing it -- the
+# previous version cleared the line immediately after the loop, which
+# is why the 100% frame was never actually seen.
+finish_progress() {
   [ "$progress" = on ] || return 0
-  printf '\r\033[K' >&2
+  printf '\n' >&2
 }
 
 progress_header() {
@@ -51,12 +78,48 @@ progress_header() {
   echo "$1" >&2
 }
 
+# Prints a WARNING line safely even while a bar frame is mid-redraw.
+# draw_progress's bare \r never terminates the line with a real
+# newline (by design, so the next frame can overwrite it in place) --
+# printing straight over that with a plain `echo` used to concatenate
+# the warning text onto the tail of the bar's line (e.g.
+# "...claudeWARNING: ..."), which is what actually produced the
+# visibly scrambled/out-of-order-looking bar. Clearing the line first
+# guarantees a clean start regardless of what was drawn there before.
+progress_warn() {
+  if [ "$progress" = on ]; then
+    printf '\r\033[K' >&2
+  fi
+  echo "$1" >&2
+}
+
+# cleanup (EXIT) always removes the scratch file -- unconditional, same
+# as before this feature existed. on_signal (INT/TERM) additionally ends
+# whatever bar line might be mid-redraw, so Ctrl-C doesn't leave the
+# next shell prompt appended onto a half-drawn bar; it only needs to run
+# on the signal path since the normal path already ends every bar
+# cleanly via finish_progress. Trapping a signal suppresses its default
+# fatal action, so on_signal must exit explicitly, which in turn fires
+# the EXIT trap too -- cleanup() running twice on Ctrl-C is harmless
+# (rm -f is idempotent).
+cleanup() {
+  rm -f "${problems_file:-}" 2>/dev/null || true
+}
+on_signal() {
+  if [ "$progress" = on ]; then
+    printf '\r\033[K\n' >&2
+  fi
+  cleanup
+  exit 1
+}
+trap cleanup EXIT
+trap on_signal INT TERM
+
 progress_header "==> [1/3] Running nix flake check..."
 nix flake check "git+file://${RUN_ROOT}?dir=nix"
 
 kits_dir="${RUN_ROOT}/kits"
 problems_file="$(mktemp)"
-trap 'rm -f "$problems_file"' EXIT
 
 # Stale-symlink / blocked-target check: applies to every Host Kind,
 # since Kit Stow applies regardless of how (or whether) a Kit's
@@ -95,20 +158,25 @@ for kit_dir in "$@"; do
       link_dest="$(readlink "$target")"
       case "$link_dest" in
         *"/stow/"*)
-          echo "WARNING: ${target} is a stale symlink to a pre-migration path (${link_dest}) -- remove it, then 'dotfiles kit install ${name}' can stow the current one" >&2
+          progress_warn "WARNING: ${target} is a stale symlink to a pre-migration path (${link_dest}) -- remove it, then 'dotfiles kit install ${name}' can stow the current one"
           ;;
         *)
-          echo "WARNING: ${target} is a broken symlink -> ${link_dest}" >&2
+          progress_warn "WARNING: ${target} is a broken symlink -> ${link_dest}"
           ;;
       esac
       echo x >> "$problems_file"
     elif [ -e "$target" ] && [ ! -L "$target" ]; then
-      echo "WARNING: ${target} already exists as a real file, not a symlink (Kit '${name}') -- stow will refuse to link over it until it's moved or removed" >&2
+      progress_warn "WARNING: ${target} already exists as a real file, not a symlink (Kit '${name}') -- stow will refuse to link over it until it's moved or removed"
       echo x >> "$problems_file"
     fi
   done
 done
-clear_progress
+# Redraw the final frame explicitly rather than trusting the loop's last
+# iteration -- if the last Kit itself produced a warning, progress_warn
+# already overwrote that 100% frame, so it's redrawn here to guarantee
+# completion is genuinely the last thing shown before finish_progress.
+draw_progress "$total_kits" "$total_kits" "done"
+finish_progress
 
 host="$("${RUN_ROOT}/dotfiles" host name)"
 host_nix_dir="${RUN_ROOT}/hosts/${host}/nix"
@@ -164,11 +232,12 @@ if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix"
     [ -n "$cmd" ] || continue
 
     if ! command -v "$cmd" >/dev/null 2>&1; then
-      echo "WARNING: Kit '${name}' is installed but '${cmd}' isn't on PATH -- activate with 'dotfiles host rebuild-switch'?" >&2
+      progress_warn "WARNING: Kit '${name}' is installed but '${cmd}' isn't on PATH -- activate with 'dotfiles host rebuild-switch'?"
       echo x >> "$problems_file"
     fi
   done
-  clear_progress
+  draw_progress "$total_effective" "$total_effective" "done"
+  finish_progress
 fi
 
 if [ -s "$problems_file" ]; then
