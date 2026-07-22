@@ -1,5 +1,57 @@
 #!/bin/sh
 set -eu
+
+# Progress reporting -- three phases below (nix flake check, the stale-
+# symlink sweep, the activation-drift check) can each take a real while
+# with zero feedback otherwise. --progress-bar/--no-progress-bar override
+# the default of "on if stderr is a terminal, off otherwise" -- so a
+# script driving this command from a pipe/log file gets clean,
+# unadorned output identical to before this feature existed, without
+# having to guess our tty-detection.
+progress=auto
+for arg in "$@"; do
+  case "$arg" in
+    --progress-bar) progress=on ;;
+    --no-progress-bar) progress=off ;;
+    *)
+      echo "usage: dotfiles host check [--progress-bar|--no-progress-bar]" >&2
+      exit 1
+      ;;
+  esac
+done
+if [ "$progress" = auto ]; then
+  if [ -t 2 ]; then progress=on; else progress=off; fi
+fi
+
+# Real progress bar (known total, e.g. "checking the Nth of N Kits"),
+# used by the two phases below that loop over a known list of Kits.
+# nix flake check itself has no discrete steps to count and already
+# shows its own live status when stderr is a real terminal, so it just
+# gets an announcing header line, not a bar -- wrapping/capturing its
+# output here would lose that native progress instead of adding to it.
+draw_progress() {
+  # $1 = current, $2 = total, $3 = label
+  [ "$progress" = on ] || return 0
+  width=30
+  filled=$(( $1 * width / $2 ))
+  bar=""
+  i=0
+  while [ "$i" -lt "$filled" ]; do bar="${bar}#"; i=$((i + 1)); done
+  while [ "$i" -lt "$width" ]; do bar="${bar}-"; i=$((i + 1)); done
+  printf '\r\033[K[%s] %3d%% (%d/%d) %s' "$bar" "$(($1 * 100 / $2))" "$1" "$2" "$3" >&2
+}
+
+clear_progress() {
+  [ "$progress" = on ] || return 0
+  printf '\r\033[K' >&2
+}
+
+progress_header() {
+  [ "$progress" = on ] || return 0
+  echo "$1" >&2
+}
+
+progress_header "==> [1/3] Running nix flake check..."
 nix flake check "git+file://${RUN_ROOT}?dir=nix"
 
 kits_dir="${RUN_ROOT}/kits"
@@ -15,8 +67,14 @@ trap 'rm -f "$problems_file"' EXIT
 # freshly-placed real file it wasn't tracking, breaks GNU Stow's
 # --dotfiles unfolding (see commands/kit/install/main.sh) even though
 # `dotfiles kit install` never touched it.
-for kit_dir in "${kits_dir}"/*/; do
+progress_header "==> [2/3] Checking Kit stow trees for stale symlinks..."
+set -- "${kits_dir}"/*/
+total_kits=$#
+kit_i=0
+for kit_dir in "$@"; do
+  kit_i=$((kit_i + 1))
   name="$(basename "$kit_dir")"
+  draw_progress "$kit_i" "$total_kits" "$name"
   kit_stow_dir="${kit_dir}stow"
   [ -d "$kit_stow_dir" ] || continue
 
@@ -50,6 +108,7 @@ for kit_dir in "${kits_dir}"/*/; do
     fi
   done
 done
+clear_progress
 
 host="$("${RUN_ROOT}/dotfiles" host name)"
 host_nix_dir="${RUN_ROOT}/hosts/${host}/nix"
@@ -88,7 +147,13 @@ if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix"
     !($0 in ex)
   ')"
 
-  for name in $effective; do
+  progress_header "==> [3/3] Checking Kit activation drift..."
+  set -- $effective
+  total_effective=$#
+  effective_i=0
+  for name in "$@"; do
+    effective_i=$((effective_i + 1))
+    draw_progress "$effective_i" "$total_effective" "$name"
     cmd=""
     if [ -f "${kits_dir}/${name}/command" ]; then
       cmd="$(head -n1 "${kits_dir}/${name}/command")"
@@ -103,6 +168,7 @@ if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix"
       echo x >> "$problems_file"
     fi
   done
+  clear_progress
 fi
 
 if [ -s "$problems_file" ]; then
