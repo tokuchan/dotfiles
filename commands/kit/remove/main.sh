@@ -10,6 +10,28 @@ if [ ! -f "$kits_file" ]; then
   exit 1
 fi
 
+# See commands/kit/install/main.sh for why this snapshots kits.nix (a
+# plain backup-and-restore, not a git-based revert) and why rollback
+# stays armed only through the activation step, not the stow step
+# after it.
+kits_file_backup="$(mktemp)"
+cp "$kits_file" "$kits_file_backup"
+
+rollback_armed=1
+cleanup() {
+  if [ "$rollback_armed" = 1 ]; then
+    cp "$kits_file_backup" "$kits_file"
+    echo "Rolled back ${kits_file} -- '${name}' was not left disabled since deactivation didn't complete." >&2
+  fi
+  rm -f "${kits_file_backup:-}" 2>/dev/null || true
+}
+on_signal() {
+  cleanup
+  exit 1
+}
+trap cleanup EXIT
+trap on_signal INT TERM
+
 # See commands/kit/install/main.sh for the single-line-list assumption
 # and why kits.nix is updated unconditionally.
 awk -v name="$name" '
@@ -22,8 +44,10 @@ awk -v name="$name" '
 mv "${kits_file}.tmp" "$kits_file"
 
 if [ -f "${host_nix_dir}/configuration.nix" ] || [ -f "${host_nix_dir}/home.nix" ]; then
-  echo "Disabled '${name}' on ${host}. Rebuilding..."
+  echo "Disabled '${name}' in ${kits_file}." >&2
+  echo "==> Rebuilding ${host}'s full NixOS/home-manager configuration now (a whole-system rebuild, not just this one Kit -- can take several minutes)..." >&2
   "${RUN_ROOT}/dotfiles" host rebuild-switch
+  rollback_armed=0
 else
   # See commands/kit/install/main.sh for the tier detection and the
   # nixpkgs_attr gating this mirrors -- only remove via nix profile/
@@ -58,6 +82,7 @@ else
   else
     echo "Nothing to remove for '${name}' on this host (no known nixpkgs attribute installed, no container command)." >&2
   fi
+  rollback_armed=0
 fi
 
 kit_stow_dir="${RUN_ROOT}/kits/${name}/stow"
@@ -65,6 +90,7 @@ if [ -d "$kit_stow_dir" ]; then
   # See commands/kit/install/main.sh for why this goes through
   # `dotfiles stow` (containerized, pinned stow version) instead of
   # bare stow, why --mirror is required, and why no "--" before -D.
+  echo "==> Unstowing kits/${name}/stow from \$HOME (via containerized run.sh -- may need to build or pull its toolchain image the first time)..." >&2
   "${RUN_ROOT}/dotfiles" --mirror "${HOME}" stow -D -d "${RUN_ROOT}/kits/${name}" -t "${HOME}" --dotfiles stow
   echo "Unstowed kits/${name}/stow from \$HOME"
 fi
