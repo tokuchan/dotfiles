@@ -61,11 +61,11 @@ gui:
   animateExplosion: true
   portraitMode: auto
 git:
-  paging:
-    colorArg: always
-    pager: "diffr.sh"
-    useConfig: false
-    externalDiffCommand: ""
+  pagers:
+    - colorArg: always
+      pager: "diffr"
+      useConfig: false
+      externalDiffCommand: ""
   commit:
     signOff: false
   merging:
@@ -190,7 +190,7 @@ keybinding:
     viewResetOptions: D
     fetch: f
     toggleTreeView: '`'
-    openMergeTool: m
+    openMergeOptions: m
     openStatusFilter: <c-b>
     copyFileInfoToClipboard: "y"
   branches:
