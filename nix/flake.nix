@@ -43,7 +43,14 @@
     overlays = [
       (import ./overlays/default.nix)
     ];
-    pkgs = import nixpkgs { inherit system; };
+    # allowUnfree = true to match this repo's blanket policy (docs/adr/0007)
+    # -- packages.${system}.westinghouse-whtp203e-cups-driver below is
+    # unfree, and without this `nix flake check` refuses to evaluate it
+    # at all (a NixOS Host's own `pkgs` gets this via configuration.nix's
+    # nixpkgs.config.allowUnfree, but this flake-level `pkgs` is a
+    # separate instantiation used only for flake-level `packages` output
+    # and didn't inherit it).
+    pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
     unstablePkgs = import unstable {
       inherit system;
       config = {

@@ -48,6 +48,7 @@ On a NixOS/Home-Manager Host this edits `kits.nix` and rebuilds. On a Flakes Hos
 ```sh
 dotfiles status   # git status --short
 dotfiles pull     # git pull --ff-only
+dotfiles test     # bats tests/ -- run before committing any change to commands/, nix/, hosts/, or kits/ (docs/adr/0011)
 ```
 
 ## Architecture
