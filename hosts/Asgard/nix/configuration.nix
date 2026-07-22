@@ -12,6 +12,7 @@
 # [82] Video Drivers
 # [100] Desktop Setup
 # [147] System & General User Settings
+# [148] Login-Shell Kit
 
 { config, pkgs, lib, home-manager, ... }:
 
@@ -20,6 +21,18 @@ let
     driverUrl = "https://cdn.shopify.com/s/files/1/0609/7204/0349/files/Westinghouse_Linux_driver.deb";
     driverSha256 = "sha256-u6bCem/V+WQ4n5k6D05hRARkkWnWyIDI07VFJrXgmuY=";
   };
+
+  # [148] Login-Shell Kit
+  # Re-read the same Kit State File home.nix reads (CONTEXT.md: "Kit
+  # State File"), independently, rather than reaching into home-manager's
+  # `kits.<name>.enable` option tree from here -- see docs/adr/0010. Only
+  # the nushell Kit needs this; every other Kit's on/off state stays
+  # entirely on the home-manager side.
+  kitsDefaults = (import ../../../kits/default-kits.nix).defaultKits;
+  kitsHostState = import ./kits.nix;
+  kitsEffective = lib.subtractLists kitsHostState.excludedKits (kitsDefaults ++ kitsHostState.enabledKits);
+  nushellEnabled = lib.elem "nushell" kitsEffective;
+  # [148] Login-Shell Kit
 in {
   imports =
     [ # Include the results of the hardware scan.
@@ -167,12 +180,21 @@ in {
     isNormalUser = true;
     description = "Sean R. Spillane";
     extraGroups = [ "networkmanager" "wheel" ];
-    shell = pkgs.fish;
+    # [148] Login-Shell Kit -- fish unless the nushell Kit is enabled.
+    shell = if nushellEnabled then pkgs.nushell else pkgs.fish;
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
     ];
   };
+
+  # [148] Login-Shell Kit
+  # No NixOS-level `programs.nushell` module exists (unlike programs.fish,
+  # which adds itself to environment.shells automatically) -- nushell is
+  # always installed (see kits/nushell), so register it as a valid login
+  # shell unconditionally, whether or not it's the active default.
+  environment.shells = [ "${pkgs.nushell}/bin/nu" ];
+  # [148] Login-Shell Kit
 
   # Install firefox.
   programs.firefox.enable = true;

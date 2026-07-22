@@ -205,7 +205,6 @@ in
   # [217] programs.bash
   # [158] programs.eza
   # [176] programs.neovim
-  # [189] programs.nushell
   # [336] programs.zoxide
   # [348] programs.onedrive
   # [217] programs.direnv
@@ -245,15 +244,6 @@ in
     withRuby = false;
   };
   # [176] programs.neovim
-
-  # ######################
-  # [189] programs.nushell
-  # ######################
-  programs.nushell = {
-    enable = true;
-    settings.default = true;
-  };
-  # [189] programs.nushell
 
   # #####################
   # [336] programs.zoxide

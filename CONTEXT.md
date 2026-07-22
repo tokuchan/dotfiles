@@ -11,6 +11,9 @@ _Avoid_: "package" alone (ambiguous with Nix Package); "stow package" (the old, 
 **Kit Nix**:
 The `nix/` subdirectory inside a Kit — a home-manager module declaring `kits.<name>.enable` and, when the Kit needs real packaging, the config behind it. Used on NixOS Hosts and Home-Manager Hosts. Not usable on a Flakes, Legacy-Nix, or Locked-down Host — none of those three have home-manager, only plain Nix (or no Nix at all) to work with.
 
+**Login-Shell Kit**:
+A Kit (currently only `nushell`) whose on/off state must affect a NixOS system-level option (`users.users.<user>.shell`), not just home-manager. Since Kit Nix's `kits.<name>.enable` option tree only exists on the home-manager side, `configuration.nix` re-reads the Default Kits List and the host's Kit State File directly and computes its own effective-kit membership, rather than reaching into home-manager's per-user option namespace. See docs/adr/0010. The Kit itself stays stow-only otherwise (dotfiles fully hand-managed, same as `fish`); the shell package stays unconditionally installed (`environment.systemPackages`) regardless of which shell is active, so toggling the Kit never removes the binary, only changes the login default.
+
 **Kit Container**:
 The `container/` subdirectory inside a Kit — `pkg` (the nixpkgs attribute name to fold into `run.sh`'s own shared toolchain image) and `main.sh` (the entrypoint run when the tool is invoked). Used on a Locked-down Host in place of Kit Nix: `dotfiles kit install <name>` there wires the Kit up as an ordinary `run.sh` command (no `dispatch = host`, so it runs inside the container by default) instead of touching home-manager. Leverages `run.sh`'s own container auto-build and package management (`--add <pkg>`) rather than inventing a parallel mechanism.
 
