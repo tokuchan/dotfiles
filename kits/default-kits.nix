@@ -5,6 +5,7 @@
     "astro-nvim"
     "bash"
     "claude"
+    "diffr"
     "fish"
     "fonts"
     "gdb"
