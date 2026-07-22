@@ -3,6 +3,6 @@
   # file `dotfiles kit install|remove` writes to.
   #   enabledKits  -- Kits to add on top of the Default Kits List
   #   excludedKits -- Default Kits to turn off for this host only
-  enabledKits = [ ];
+  enabledKits = [ "rclone" "nushell" ];
   excludedKits = [ ];
 }
