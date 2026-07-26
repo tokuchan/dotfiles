@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
-# nix-run — run a command inside the nearest Nix flake's default dev shell.
+# nix-run — run a command inside a Nix flake's dev shell.
 #
-# Usage: nix-run <command> [args...]
+# Usage: nix-run [--devshell NAME] <command> [args...]
 #   nix-run make ui-test
 #   nix-run npx shadow-cljs compile test
+#   nix-run --devshell clang_20 c++ -std=c++23 -c foo.cpp
 #
 # Walks up from the current directory to find the nearest flake.nix,
-# then enters that flake's #default devShell and runs the command.
+# then enters that flake's devShell (--devshell NAME, or #default if
+# omitted) and runs the command.
 set -euo pipefail
+
+shell="default"
+if [ "${1:-}" = "--devshell" ]; then
+    shell="${2:?--devshell requires a NAME}"
+    shift 2
+fi
 
 dir="$PWD"
 while [ "$dir" != "/" ]; do
     if [ -f "$dir/flake.nix" ]; then
-        exec nix develop "$dir#default" --command "$@"
+        exec nix develop "$dir#$shell" --command "$@"
     fi
     dir="$(dirname "$dir")"
 done

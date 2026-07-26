@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# git-atomic-commit — stage-isolated, gate-verified commit.
+#
+# Usage:
+#   git-atomic-commit --gate 'cmd' [--gate 'cmd' ...] <<'MSG'
+#   commit message here
+#   MSG
+#
+# Assumes the files for this commit are already `git add`ed. Stashes
+# everything else in the working tree (`git stash push --keep-index -u`),
+# runs each --gate command (via `sh -c`) against that isolated state, and
+# only commits (through git-do-commit, reading the same message from
+# stdin) if every gate passes. Always restores the stash afterward,
+# whether the commit succeeded or a gate failed.
+#
+# This is the "does this one unit build and pass its gate on its own"
+# discipline a `git bisect`-friendly history needs: verified *before*
+# the commit happens, not assumed after the fact. See e.g.
+# bridge/CLAUDE.md's "Commit atomically, for git bisect" section for the
+# policy this exists to make less tedious to follow by hand.
+set -euo pipefail
+
+gates=()
+while [ "${1:-}" = "--gate" ]; do
+    gates+=("${2:?--gate requires a command}")
+    shift 2
+done
+
+if [ "${#gates[@]}" -eq 0 ]; then
+    echo "git-atomic-commit: at least one --gate 'cmd' is required" >&2
+    exit 1
+fi
+
+if git diff --cached --quiet; then
+    echo "git-atomic-commit: nothing staged -- git add the files for this unit first" >&2
+    exit 1
+fi
+
+message="$(cat)"
+
+# `git stash push` is a no-op (exit 0, "No local changes to save") when
+# there's nothing beyond the index to stash -- comparing the stash list
+# before/after is the robust way to know whether an entry actually got
+# created, so we know whether popping it afterward is safe.
+stash_count_before="$(git stash list | wc -l)"
+git stash push --keep-index -u -m "git-atomic-commit: isolating for gate run" >/dev/null
+stash_count_after="$(git stash list | wc -l)"
+stashed=0
+[ "$stash_count_after" -gt "$stash_count_before" ] && stashed=1
+
+restore() {
+    if [ "$stashed" = 1 ]; then
+        git stash pop >/dev/null
+    fi
+}
+trap restore EXIT
+
+for gate in "${gates[@]}"; do
+    echo "==> $gate" >&2
+    if ! sh -c "$gate"; then
+        echo "git-atomic-commit: gate failed: $gate" >&2
+        exit 1
+    fi
+done
+
+printf '%s' "$message" | git-do-commit
