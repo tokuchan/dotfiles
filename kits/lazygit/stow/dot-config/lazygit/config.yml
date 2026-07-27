@@ -63,7 +63,7 @@ gui:
 git:
   pagers:
     - colorArg: always
-      pager: "diffr"
+      pager: "diffr --colors 'added:none:background:0,32,0:foreground:green'  --colors 'refine-added:none:background:0,64,0:bold:foreground:green'  --colors 'removed:none:background:32,0,0:foreground:red'  --colors 'refine-removed:none:background:96,0,0:bold:foreground:red'"
       useConfig: false
       externalDiffCommand: ""
   commit:
