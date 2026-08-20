@@ -13,6 +13,7 @@
 # [100] Desktop Setup
 # [147] System & General User Settings
 # [148] Login-Shell Kit
+# [149] Stream Deck Kit
 
 { config, pkgs, lib, home-manager, ... }:
 
@@ -33,6 +34,10 @@ let
   kitsEffective = lib.subtractLists kitsHostState.excludedKits (kitsDefaults ++ kitsHostState.enabledKits);
   nushellEnabled = lib.elem "nushell" kitsEffective;
   # [148] Login-Shell Kit
+
+  # [149] Stream Deck Kit
+  streamdeckEnabled = lib.elem "streamdeck" kitsEffective;
+  # [149] Stream Deck Kit
 in {
   imports =
     [ # Include the results of the hardware scan.
@@ -397,6 +402,19 @@ in {
   # LLM services (open-webui :8080, litellm :4000) are accessible only over Tailscale.
   # Ollama (:11434) stays on 127.0.0.1 and is never exposed externally.
   networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 4000 8080 ];
+
+  # [149] Stream Deck Kit
+  # System-Reaching Kit (CONTEXT.md) -- non-root hidraw access needs a
+  # system-level udev rule; kits.<name>.enable can't reach configuration.nix.
+  # See docs/adr/0010, docs/adr/0013, kits/streamdeck/README.md.
+  # Matches Elgato's vendor ID broadly rather than the Stream Deck+'s
+  # specific product ID so the rule covers other Elgato Stream Deck models
+  # without editing.
+  services.udev.extraRules = lib.mkIf streamdeckEnabled ''
+    SUBSYSTEM=="usb", ATTRS{idVendor}=="0fd9", TAG+="uaccess"
+    SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", TAG+="uaccess"
+  '';
+  # [149] Stream Deck Kit
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions

@@ -1,0 +1,3 @@
+# System-Reaching Kit generalizes ADR 0010's pattern beyond the shell toggle
+
+ADR 0010 gave `nushell` a way to flip `users.users.<user>.shell` from `configuration.nix` by re-reading the Kit State File directly, and named the future ("any future Kit needing a system-level toggle... should follow the same pattern") without naming the *category*. The `streamdeck` Kit is the second instance — it needs a `services.udev.extraRules` entry, not a shell — so CONTEXT.md gains a `System-Reaching Kit` term as the parent concept, with `Login-Shell Kit` narrowed to describe the shell-specific case. No mechanism changes; this only names what already existed.
