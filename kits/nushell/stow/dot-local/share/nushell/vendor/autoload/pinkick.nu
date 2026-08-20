@@ -1,12 +1,46 @@
 #!/usr/bin/env nu
-# pinkick — kick ssh-agent / gpg-agent so pinentry pops up.
-# Signs empty local data; touches no network.
+# pinkick kicks ssh-agent or gpg-agent. This makes pinentry ask for
+# your passphrase right now. pinkick signs empty local data. pinkick
+# does not touch the network for gpg. pinkick makes one throwaway
+# loopback SSH connection for ssh-agent, then closes it.
 #
-# Env vars (all optional):
-#   PINKICK_SSH_KEY   path to ssh public key   (default: ~/.ssh/id_ed25519.pub)
-#   PINKICK_GPG_KEY   gpg --local-user id      (default: gpg's own default key)
-#   PINKICK_PASS_SSH  pass(1) entry for ssh key passphrase
-#   PINKICK_PASS_GPG  pass(1) entry for gpg key passphrase
+# gpg-agent picks a GUI pinentry or a terminal pinentry. gpg-agent
+# picks the GUI pinentry when it thinks a display is available. A
+# stale cached display can fool gpg-agent into this choice, even over
+# plain SSH, where no display exists. The GUI window then never
+# appears on your screen, and pinkick hangs.
+#
+# Two flags fix this. Each flag fixes a different part of the problem:
+#
+#   --terminal (-t)  Asks pinentry to use the terminal for this one
+#                     kick. This is a request only. gpg-agent may
+#                     already have a stale display cached from an
+#                     earlier session. A stale cached display wins
+#                     over this request, confirmed against GnuPG
+#                     2.4.9 -- --terminal alone does not fix that case.
+#
+#   --force (-f)      Kills gpg-agent first. gpg-agent restarts with a
+#                     clean cache, confirmed to actually change which
+#                     pinentry runs. This also drops every cached
+#                     unlock on this machine, not just this session --
+#                     any other program sharing this agent needs to
+#                     unlock again after its next request.
+#
+# Use both flags together for a real guarantee: --force clears the
+# stale cache, and --terminal then asks for the terminal pinentry
+# against that now-clean state, so no stray display value can creep
+# back in from the restarted agent's own environment.
+#
+# Env vars, all optional:
+#   PINKICK_SSH_KEY    Path to your ssh public key.
+#                       Defaults to ~/.ssh/id_ed25519.pub.
+#   PINKICK_GPG_KEY     gpg --local-user id.
+#                       Defaults to gpg's own default key.
+#   PINKICK_PASS_SSH    pass(1) entry for your ssh key passphrase.
+#   PINKICK_PASS_GPG    pass(1) entry for your gpg key passphrase.
+#   PINKICK_FORCE       Default for --force. Set this to any
+#                       non-empty value to force by default.
+#                       --force and --no-force each override this.
 
 def kick-gpg [key: string, pass_entry: string] {
     let args = if $key != "" { [--local-user, $key] } else { [] }
@@ -57,19 +91,44 @@ def kick-ssh [key: string, pass_entry: string, host: string, port: int] {
     }
 }
 
-# Main entry point.
+# Restarts gpg-agent. gpg-agent restarts on the next request, and
+# reads GPG_TTY/DISPLAY fresh at that point -- the only way confirmed
+# to actually clear a stale cached display (updatestartuptty alone
+# does not override an already-cached value, confirmed against GnuPG
+# 2.4.9). This drops every cached unlock on this machine, not just
+# this session.
+def restart-agent [] {
+    ^gpgconf --kill gpg-agent | complete | ignore
+}
+
+# Pushes a best-effort request for the terminal pinentry, then runs
+# `body`. A stale cached display in an already-running gpg-agent wins
+# over this request -- combine --terminal with --force for a real
+# guarantee (see this file's own header comment).
+def with-terminal-pinentry [body: closure] {
+    with-env {DISPLAY: "", PINENTRY_USER_DATA: "USE_CURSES"} {
+        ^gpg-connect-agent updatestartuptty /bye | ignore
+        do $body
+    }
+}
+
+# Kick ssh-agent or gpg-agent, so pinentry asks for your passphrase now.
 export def pinkick [
-    --ssh                  # kick ssh-agent only
-    --gpg                  # kick gpg-agent only
-    --ssh-key: string      # ssh public key path (overrides PINKICK_SSH_KEY)
-    --gpg-key: string      # gpg local-user id    (overrides PINKICK_GPG_KEY)
-    --pass-ssh: string     # pass entry: ssh key passphrase
-    --pass-gpg: string     # pass entry: gpg key passphrase
-    --ssh-host: string     # loopback host to attempt auth against
-    --ssh-port: int        # port for that host
+    --ssh                  # Kick ssh-agent only. Skip gpg-agent.
+    --gpg                  # Kick gpg-agent only. Skip ssh-agent.
+    --terminal (-t)        # Ask for the terminal pinentry. A stale cached display can still win. Combine with --force for a guarantee.
+    --force (-f)           # Kill gpg-agent first, so it restarts clean. Drops every cached unlock on this machine. Overrides PINKICK_FORCE.
+    --no-force (-F)        # Do not kill gpg-agent. Overrides PINKICK_FORCE.
+    --ssh-key: string      # Path to your ssh public key. Overrides PINKICK_SSH_KEY.
+    --gpg-key: string      # gpg --local-user id. Overrides PINKICK_GPG_KEY.
+    --pass-ssh: string     # pass(1) entry for your ssh key passphrase.
+    --pass-gpg: string     # pass(1) entry for your gpg key passphrase.
+    --ssh-host: string     # Loopback host for the throwaway ssh attempt.
+    --ssh-port: int        # Port for that host.
 ] {
     let do_ssh = not $gpg
     let do_gpg = not $ssh
+    let do_force = if $no_force { false } else if $force { true } else { ($env.PINKICK_FORCE? | default "") != "" }
 
     let ssh_key = ($ssh_key | default ($env.PINKICK_SSH_KEY? | default $"($env.HOME)/.ssh/id_ed25519.pub"))
     let gpg_key = ($gpg_key | default ($env.PINKICK_GPG_KEY? | default ""))
@@ -78,6 +137,16 @@ export def pinkick [
     let ssh_host = ($ssh_host | default ($env.PINKICK_SSH_HOST? | default "127.0.0.1"))
     let ssh_port = ($ssh_port | default (($env.PINKICK_SSH_PORT? | default "22") | into int))
 
-    if $do_ssh { kick-ssh $ssh_key $pass_ssh $ssh_host $ssh_port }
-    if $do_gpg { kick-gpg $gpg_key $pass_gpg }
+    if $do_force { restart-agent }
+
+    let run_kicks = {||
+        if $do_ssh { kick-ssh $ssh_key $pass_ssh $ssh_host $ssh_port }
+        if $do_gpg { kick-gpg $gpg_key $pass_gpg }
+    }
+
+    if $terminal {
+        with-terminal-pinentry $run_kicks
+    } else {
+        do $run_kicks
+    }
 }
