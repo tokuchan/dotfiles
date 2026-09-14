@@ -153,6 +153,13 @@ in {
     extraServiceFiles.ssh = "${pkgs.avahi}/etc/avahi/services/ssh.service";
   };
 
+  # snd_hda_intel's default power_save=10 puts the Realtek HDA codec into a
+  # low-power idle state ~10s after audio goes silent -- that power state
+  # transition is what causes an audible buzz on this codec. Disabling it
+  # keeps the codec always fully powered, so the buzz-inducing state is
+  # never entered.
+  boot.extraModprobeConfig = "options snd_hda_intel power_save=0";
+
   # Enable sound with pipewire.
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
