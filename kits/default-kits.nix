@@ -12,6 +12,7 @@
     "git"
     "git-config"
     "jujitsu"
+    "keychain"
     "kitty"
     "lazygit"
     "logger"

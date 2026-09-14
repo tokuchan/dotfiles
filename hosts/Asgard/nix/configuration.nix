@@ -137,10 +137,20 @@ in {
   # Enable CUPS to print documents.
   services.printing.enable = true;
   services.printing.drivers = [ westinghouseDriver ];
+
+  # Enable avahi for local discovery.
   services.avahi = {
     enable = true;
     nssmdns4 = true;
     openFirewall = true;
+
+    publish = {
+      enable = true;
+      addresses = true;
+    };
+
+    # Advertise the SSH service through DNS-SD.
+    extraServiceFiles.ssh = "${pkgs.avahi}/etc/avahi/services/ssh.service";
   };
 
   # Enable sound with pipewire.
@@ -176,6 +186,15 @@ in {
 
   # Stop prompting for sudo password.
   security.sudo.wheelNeedsPassword = false;
+
+  # Puts ~/.local/bin into /etc/set-environment (PAM-level, shell-agnostic),
+  # the same mechanism that already makes /etc/profiles/per-user/<user>/bin
+  # and /run/current-system/sw/bin visible everywhere unconditionally.
+  # Without this, ~/.local/bin only appeared in shells whose rc file hand-
+  # rolled it (fish, bash) -- nushell never did, and no rc file runs at all
+  # for non-interactive invocations (`bash -c`, Claude Code hooks), so tools
+  # installed there (e.g. mempalace) were invisible to both.
+  environment.localBinInPath = true;
 
   # Install the fish shell before setting it as default.
   programs.fish.enable = true;
