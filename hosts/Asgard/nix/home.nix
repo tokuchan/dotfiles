@@ -177,6 +177,7 @@ in
     pkgs.socat
     pkgs.mosh
     pkgs.barlow
+    unstable.rembg
   ];
   # [62] Unmanaged Packages
 
