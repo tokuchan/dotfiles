@@ -176,6 +176,7 @@ in
     pkgs.oath-toolkit
     pkgs.socat
     pkgs.mosh
+    pkgs.barlow
   ];
   # [62] Unmanaged Packages
 
